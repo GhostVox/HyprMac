@@ -3522,11 +3522,22 @@ class WindowManager {
         guard hyprGrab != nil else { return }
         moveHyprGrab(to: point)
         flushHyprGrab()
+        let press = hyprGrab?.press
         hyprGrab = nil
         tiledDrag.endTiledDropPreview()
-        tiledDrag.handleMouseUp(TiledDragRelease(pointer: point, swapRequested: true, sawDragEvent: true))
+        // a swap on the window's own screen. dropped on another screen it
+        // joins that screen's layout beside the tile under the pointer, as
+        // in Hyprland, instead of trading places with it
+        let sameScreen = press.map { screenIndex(atCG: $0) == screenIndex(atCG: point) } ?? true
+        tiledDrag.handleMouseUp(TiledDragRelease(pointer: point, swapRequested: sameScreen, sawDragEvent: true))
         mouseDragLifecycle.finishPress()
         mouseDownPointCG = nil
+    }
+
+    /// The index of the screen holding a CG point, nil off every screen.
+    private func screenIndex(atCG point: CGPoint) -> Int? {
+        let ns = displayManager.flippedY(point)
+        return NSScreen.screens.firstIndex { NSMouseInRect(ns, $0.frame, false) }
     }
 
     private func updatePositionCache(windows: [HyprWindow]? = nil) {
