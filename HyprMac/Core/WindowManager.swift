@@ -360,10 +360,10 @@ class WindowManager {
         self.workspaceOrchestrator.retile = { [weak self] prepare, completion in
             self?.retile(windows: self?.knownWindowsForPress(), prepare: prepare, completion: completion)
         }
-        // the HUD goes up before the hide/retile/focus pass, not after it
-        self.workspaceOrchestrator.onWillSwitch = { [weak self] workspace, screen in
-            self?.workspaceOverview.showSwitchHUD(workspace: workspace, screen: screen)
-        }
+        // no switch HUD in this build: the menu bar names the workspace, as
+        // Hyprland's bar does, and the HUD went up just before the main
+        // thread blocked in AX work, often as an empty dark card
+        self.workspaceOrchestrator.onWillSwitch = { _, _ in }
         self.workspaceOrchestrator.didRevealFloaters = { [weak self] ids in
             guard let self, self.isRunning, self.floaterStandIn.isEnabled, !self.scratchpad.isVisible,
                   let stack = WindowStacking.onScreen() else { return }
