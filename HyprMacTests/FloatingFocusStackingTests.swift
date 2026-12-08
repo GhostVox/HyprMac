@@ -598,6 +598,60 @@ final class MouseTrackingPopupTests: XCTestCase {
         XCTAssertEqual(last, 11)
     }
 
+    // Rex's session switcher: a click on a button in a tile opens a layer-0
+    // pop-up (AXSystemDialog) beside the pointer, and the pop-up takes focus.
+    // the refocus after that click found the tile under the pointer and
+    // focused it, and the switcher closed as soon as it lost focus
+    func testTheRefocusAfterAClickLeavesAFocusedPopUpAlone() {
+        windows = [
+            win(12, pid: otherPID, CGRect(x: 90, y: 82, width: 194, height: 237)),
+            win(11, CGRect(x: 0, y: 0, width: 800, height: 1000)),
+            win(13, pid: otherPID, CGRect(x: 808, y: 0, width: 800, height: 1000)),
+        ]
+        var isPopUp = true
+        let tracker = makeTracker(cursor: CGPoint(x: 120, y: 40))
+        tracker.isPopupWindow = { isPopUp && $0 == 12 }
+        last = 12
+
+        tracker.refocusUnderCursor(afterMouseUp: true)
+        XCTAssertEqual(focused, [])
+        XCTAssertEqual(last, 12)
+
+        // an ordinary floater keeps the old behaviour: the click's refocus
+        // follows the tile under the pointer
+        isPopUp = false
+        tracker.refocusUnderCursor(afterMouseUp: true)
+        XCTAssertEqual(focused, [11])
+    }
+
+    // the same switcher with the pointer moving on over the tile and the
+    // next one: hover held focus off the pop-up only for the click's refocus,
+    // and the first move closed it
+    func testHoverLeavesAFocusedPopUpAloneUntilFocusMovesOn() {
+        windows = [
+            win(12, pid: otherPID, CGRect(x: 90, y: 82, width: 194, height: 237)),
+            win(11, CGRect(x: 0, y: 0, width: 800, height: 1000)),
+            win(13, pid: otherPID, CGRect(x: 808, y: 0, width: 800, height: 1000)),
+        ]
+        var cursor = CGPoint(x: 400, y: 600)
+        let tracker = makeTracker(cursor: .zero)
+        tracker.mouseLocationNS = { CGPoint(x: cursor.x, y: 1000 - cursor.y) }
+        tracker.isPopupWindow = { $0 == 12 }
+        last = 12
+
+        tracker.handleMouseMove()
+        cursor = CGPoint(x: 1200, y: 500)
+        tracker.handleMouseMove()
+        XCTAssertEqual(focused, [])
+        XCTAssertEqual(last, 12)
+
+        // a click elsewhere took focus off the pop-up: hover works again
+        last = 11
+        cursor = CGPoint(x: 1300, y: 500)
+        tracker.handleMouseMove()
+        XCTAssertEqual(focused, [13])
+    }
+
     // Settings over a tile, with the Colors panel beside it. hover crossing
     // them, and the refocus after a click in them, used to focus the tile
     // underneath: its app came to the front and the panel hid
