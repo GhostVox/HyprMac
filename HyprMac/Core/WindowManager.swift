@@ -1040,6 +1040,7 @@ class WindowManager {
             // no remap for a key picked while paused; resume installs it
             KeyRemapper.applyHyprKey(key, enabled: self?.config.enabled ?? true)
             self?.hotkeyManager.updateHyprKey(key)
+            self?.hyprGrabTap.setHyprKey(key)
         }
         coordinator.onLayoutGeometry = { [weak self] gap, padding in
             guard let self else { return }
@@ -3452,6 +3453,7 @@ class WindowManager {
         hyprGrabTap.onMove = { [weak self] point in self?.moveHyprGrab(to: point) }
         hyprGrabTap.onEnd = { [weak self] point in self?.endHyprGrab(at: point) }
         hyprGrabTap.setHyprHeld(hyprHeld)
+        hyprGrabTap.setHyprKey(config.hyprKey)
         updateHyprGrabZones()
         hyprGrabTap.start()
     }
@@ -3483,7 +3485,7 @@ class WindowManager {
             mouseDownPointCG = nil
             return
         }
-        hyprLog(.debug, .mouse, "Hypr grab: wid=\(id) from (\(Int(press.x)),\(Int(press.y)))")
+        hyprLog(.notice, .mouse, "Hypr grab: wid=\(id) from (\(Int(press.x)),\(Int(press.y)))")
         window.raise()
         hyprGrab = HyprGrab(window: window, press: press, origin: frame.origin)
         moveHyprGrab(to: point)

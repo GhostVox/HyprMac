@@ -25,6 +25,10 @@ final class HyprGrabTap {
 
     private let lock = NSLock()
     private var hyprHeld = false
+    /// The Hypr key's modifier when it is one (Command for Left or Right
+    /// Command). Either side of it held at the press starts a grab, so the
+    /// other hand's key grabs too while Hypr shortcuts stay on the one key.
+    private var grabModifier: CGEventFlags?
     private var tiles: [CGRect] = []
     private var floaters: [CGRect] = []
     private var tap: CFMachPort?
@@ -47,6 +51,16 @@ final class HyprGrabTap {
 
     func setHyprHeld(_ held: Bool) {
         lock.lock(); hyprHeld = held; lock.unlock()
+    }
+
+    func setHyprKey(_ key: HyprKey) {
+        lock.lock(); grabModifier = key.nativeModifierFlag; lock.unlock()
+    }
+
+    /// Whether a press with `flags` is a grab press: the Hypr key held, or
+    /// either side of the Hypr key's modifier. Pure, for tests.
+    static func grabKeyHeld(hyprHeld: Bool, flags: CGEventFlags, grabModifier: CGEventFlags?) -> Bool {
+        hyprHeld || grabModifier.map { flags.contains($0) } == true
     }
 
     /// The tiles a grab may start on and the floaters above them, from the
@@ -135,8 +149,16 @@ final class HyprGrabTap {
             }
             let point = event.location
             lock.lock()
-            let grabs = Self.grabs(at: point, hyprHeld: hyprHeld, tiles: tiles, floaters: floaters)
+            let held = Self.grabKeyHeld(hyprHeld: hyprHeld, flags: event.flags, grabModifier: grabModifier)
+            let grabs = Self.grabs(at: point, hyprHeld: held, tiles: tiles, floaters: floaters)
+            let tileCount = tiles.count, onTile = tiles.contains { $0.contains(point) }
+            let onFloater = floaters.contains { $0.contains(point) }
             lock.unlock()
+            if held {
+                hyprLog(.notice, .mouse, "Hypr grab press at (\(Int(point.x)),\(Int(point.y))): "
+                        + "\(grabs ? "held for a grab" : "passed on") (tiles=\(tileCount) onTile=\(onTile) "
+                        + "onFloater=\(onFloater))")
+            }
             guard grabs, let copy = event.copy() else {
                 gesture = .idle
                 return Unmanaged.passUnretained(event)

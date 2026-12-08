@@ -14,6 +14,19 @@ final class HyprGrabTapTests: XCTestCase {
                                         tiles: [left, right], floaters: []))
     }
 
+    // with Right Command as Hypr, Left Command grabs too: either side of the
+    // Hypr key's modifier counts, and other modifiers don't
+    func testEitherSideOfTheHyprModifierIsAGrabKey() {
+        let command = HyprKey.rightCommand.nativeModifierFlag
+        XCTAssertTrue(HyprGrabTap.grabKeyHeld(hyprHeld: false, flags: .maskCommand, grabModifier: command))
+        XCTAssertTrue(HyprGrabTap.grabKeyHeld(hyprHeld: true, flags: [], grabModifier: command))
+        XCTAssertFalse(HyprGrabTap.grabKeyHeld(hyprHeld: false, flags: .maskAlternate, grabModifier: command))
+        XCTAssertFalse(HyprGrabTap.grabKeyHeld(hyprHeld: false, flags: [], grabModifier: command))
+        // Caps Lock has no modifier flag: only Hypr itself grabs
+        XCTAssertFalse(HyprGrabTap.grabKeyHeld(hyprHeld: false, flags: .maskCommand,
+                                               grabModifier: HyprKey.capsLock.nativeModifierFlag))
+    }
+
     // without Hypr the press belongs to the app
     func testAPressWithoutHyprIsLeftAlone() {
         XCTAssertFalse(HyprGrabTap.grabs(at: CGPoint(x: 400, y: 500), hyprHeld: false,
