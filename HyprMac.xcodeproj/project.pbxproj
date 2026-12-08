@@ -221,6 +221,7 @@
 		64B6C68A61E2447E016463DD /* WorkspacePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC4754A615E4871D79F5D066 /* WorkspacePicker.swift */; };
 		65A736B233D4889347FCB202 /* DwindleLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = F356D39971D5A80B38494D15 /* DwindleLayout.swift */; };
 		65DC08FD7290B05718FCBB19 /* AXFrameWriteBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = F128E4713D085AE80F3D5B0A /* AXFrameWriteBatch.swift */; };
+		6776B056F199CFF3F371845F /* ActionTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11C40BE657461439163811AD /* ActionTiming.swift */; };
 		67FE2BC9B545716FE66AE665 /* TutorialFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF261CA3C35CD24A5817A7DA /* TutorialFlow.swift */; };
 		696EB6B8B6A4A823B6DBBCD0 /* WindowDiscoveryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DD3672ACF5C926763242B56 /* WindowDiscoveryService.swift */; };
 		69FFE1CABD555DE5C011DCAB /* ScratchpadID.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5D24A58DE8D207CD5832BB2 /* ScratchpadID.swift */; };
@@ -279,6 +280,7 @@
 		8362AE4C2D8B788EA32CC107 /* TilingEngineTiledDragTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58A1ECEE0D6160C61FD6636C /* TilingEngineTiledDragTests.swift */; };
 		83DB4D81A39D7AE50E5AA639 /* SuppressionRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50C7530C4625DFB387DEB0CF /* SuppressionRegistry.swift */; };
 		8456B287CD1B9AC9E86336E5 /* TileScratchpadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3246386B0F502F2D858B3033 /* TileScratchpadTests.swift */; };
+		8472A2CB0F72E3CF7B4B98DE /* ActionTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11C40BE657461439163811AD /* ActionTiming.swift */; };
 		848C970251CC8C84BE604259 /* FloaterMarksTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D76ACDED6175BEEB777D8D4 /* FloaterMarksTests.swift */; };
 		851A1562F78F3FCE8F8670F4 /* FloaterStandInPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05717140826ED322F9963258 /* FloaterStandInPlan.swift */; };
 		860959AD6A92DB57753D655E /* ToggleSplitFallthroughRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC08AAC03ABC15E772214598 /* ToggleSplitFallthroughRegressionTests.swift */; };
@@ -481,6 +483,7 @@
 		E5F10E452CCBF25881BFBF54 /* GeneralSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B218B64E7BBDC96399E8FAB /* GeneralSettingsView.swift */; };
 		E6260C2FFFD1E33423A2DA8C /* OverlayPreviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6798490199795350E25873F /* OverlayPreviewTests.swift */; };
 		E65C3CF253082AC6E46E772F /* Action.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B20DF87F29CD5B1164F1E80 /* Action.swift */; };
+		E6623A6C5B71549411FAD90F /* ParallelWriteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0E339DC5A2B8B7B4537C4EF /* ParallelWriteTests.swift */; };
 		E6B34B59205F9ED0E806F291 /* CoordinateSpace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0116BE6F796AC619B0BD6B /* CoordinateSpace.swift */; };
 		E6D5E0F45C7A868767711DB2 /* TiledDragFeedbackReconciler.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED60042FE9D6F1A775F97858 /* TiledDragFeedbackReconciler.swift */; };
 		E746F728FF8F6E5A9EC338ED /* ParkAttempt.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7BA6748D31B78A95CE18B0E /* ParkAttempt.swift */; };
@@ -636,6 +639,7 @@
 		10694681DB82FF2083F59195 /* MouseTrackingManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MouseTrackingManager.swift; sourceTree = "<group>"; };
 		10CDCBC69C5DFDC3E907A02B /* WorkspaceOrchestratorMoveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceOrchestratorMoveTests.swift; sourceTree = "<group>"; };
 		114A048224175AAB47DB95A7 /* SecureInputNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureInputNotice.swift; sourceTree = "<group>"; };
+		11C40BE657461439163811AD /* ActionTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionTiming.swift; sourceTree = "<group>"; };
 		1435DD496602492940D332E8 /* WorkspaceNameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceNameTests.swift; sourceTree = "<group>"; };
 		1459B4FF02A0AAA4D4BBC61D /* HyprGrabTapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HyprGrabTapTests.swift; sourceTree = "<group>"; };
 		14EDE284FED93137B1A0BADB /* AdmissionRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdmissionRecovery.swift; sourceTree = "<group>"; };
@@ -944,6 +948,7 @@
 		EEDEB39CC2B8A579809780E2 /* PhysicalKeyMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhysicalKeyMonitor.swift; sourceTree = "<group>"; };
 		EF9248FBC1729E7F502A6186 /* AXFrameWriteBatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AXFrameWriteBatchTests.swift; sourceTree = "<group>"; };
 		EFD825028CFC92058B0564BC /* WindowPlacement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowPlacement.swift; sourceTree = "<group>"; };
+		F0E339DC5A2B8B7B4537C4EF /* ParallelWriteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParallelWriteTests.swift; sourceTree = "<group>"; };
 		F110B1C8C32A3F73D1933ECB /* HyprMissResponder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HyprMissResponder.swift; sourceTree = "<group>"; };
 		F1251E3F489A8D9DBD9866FE /* FixedSizeHintStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixedSizeHintStore.swift; sourceTree = "<group>"; };
 		F128E4713D085AE80F3D5B0A /* AXFrameWriteBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AXFrameWriteBatch.swift; sourceTree = "<group>"; };
@@ -1031,6 +1036,7 @@
 		0DB24E3CFF95BEA5778E455E /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				11C40BE657461439163811AD /* ActionTiming.swift */,
 				63E30549B7EABECD4FCDBC0F /* BundleIDUtils.swift */,
 				AF93D6331BC4826814BB7007 /* Constants.swift */,
 				5C0116BE6F796AC619B0BD6B /* CoordinateSpace.swift */,
@@ -1306,6 +1312,7 @@
 				96C6802CD77F6E1EFDFB3A9C /* OuterPaddingOverrideTests.swift */,
 				3824A8886FAAD2F04890108A /* OverlayGlassTests.swift */,
 				E6798490199795350E25873F /* OverlayPreviewTests.swift */,
+				F0E339DC5A2B8B7B4537C4EF /* ParallelWriteTests.swift */,
 				508797A1BAD90161C6257D63 /* PhysicalCapsLockTests.swift */,
 				18F440861EC1F33CEB326CB4 /* PollingSchedulerTests.swift */,
 				2A13D75C85AFF61D15738713 /* PopUpAdmissionTests.swift */,
@@ -1692,6 +1699,7 @@
 				2F7C20004633B3B6A8CCF6D6 /* Action.swift in Sources */,
 				4F7E79CBC44F654BDF24C05B /* ActionDispatcher.swift in Sources */,
 				C21980CF8184D4EE2C3E5D83 /* ActionPolicy.swift in Sources */,
+				6776B056F199CFF3F371845F /* ActionTiming.swift in Sources */,
 				EEAA0C0162FB6616B29B882F /* AdmissionRecovery.swift in Sources */,
 				A227BD40B8AF5DD67C4CCC74 /* AdvancedSettingsView.swift in Sources */,
 				29EF01F22534CC2B51FE0390 /* AppDelegate.swift in Sources */,
@@ -1895,6 +1903,7 @@
 				E65C3CF253082AC6E46E772F /* Action.swift in Sources */,
 				5AFC8BC241D0B3F109BA1E55 /* ActionDispatcher.swift in Sources */,
 				62E1AE9E9DA9CCE74C22F796 /* ActionPolicy.swift in Sources */,
+				8472A2CB0F72E3CF7B4B98DE /* ActionTiming.swift in Sources */,
 				B3B976E2663A1446F4D9A7A3 /* AdmissionRecovery.swift in Sources */,
 				4DF1281FF75CE2CFC8BABDAC /* AdvancedSettingsView.swift in Sources */,
 				4E6923775790B037E457881C /* AppDelegate.swift in Sources */,
@@ -2167,6 +2176,7 @@
 				462A219B116F901D7F783789 /* OuterPaddingOverrideTests.swift in Sources */,
 				30437070AFBA3C86851B7644 /* OverlayGlassTests.swift in Sources */,
 				E6260C2FFFD1E33423A2DA8C /* OverlayPreviewTests.swift in Sources */,
+				E6623A6C5B71549411FAD90F /* ParallelWriteTests.swift in Sources */,
 				FCAEB41890B6B555CBDC3082 /* PhysicalCapsLockTests.swift in Sources */,
 				98D72FEBD5773242B4F199B7 /* PollingSchedulerTests.swift in Sources */,
 				B24D6110F082D7C7E3ADCB50 /* PopUpAdmissionTests.swift in Sources */,

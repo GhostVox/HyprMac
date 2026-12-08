@@ -38,6 +38,10 @@ struct FrameSizingIO {
     /// one of its windows in it. Every attempt built from one IO shares the
     /// store, so a candidate's marks reach its retry and its rollback.
     var suspects = FrameSuspects()
+    /// Write each app's windows on its own thread (`FrameSizingTransaction`).
+    /// Live AX only, and opt in (`HyprMacParallelWrites`) until it is measured
+    /// against real apps; a test's IO keeps the one ordered loop.
+    var parallelWrites = false
     var suspectKey: (CGWindowID) -> FrameSuspects.Key = { FrameSuspects.Key(pid: 0, windowID: $0) }
 }
 
@@ -66,6 +70,7 @@ extension FrameSizingIO {
         )
         io.serverFrame = { WindowStacking.bounds(of: $0) }
         io.suspects = .shared
+        io.parallelWrites = UserDefaults.standard.bool(forKey: "HyprMacParallelWrites")
         io.suspectKey = { FrameSuspects.Key(pid: windows[$0]?.ownerPID ?? 0, windowID: $0) }
         if LogConfig.frameWriteTrace {
             io.traceFrame = { id in
@@ -101,11 +106,15 @@ final class FrameSuspects {
     static let shared = FrameSuspects()
 
     private var marked: Set<Key> = []
+    // a pass writes several apps' windows at once, each on its own thread
+    private let lock = NSLock()
 
-    func mark(_ key: Key) { marked.insert(key) }
-    func contains(_ key: Key) -> Bool { marked.contains(key) }
+    func mark(_ key: Key) { lock.lock(); marked.insert(key); lock.unlock() }
+    func contains(_ key: Key) -> Bool { lock.lock(); defer { lock.unlock() }; return marked.contains(key) }
     /// The window closed or was replaced.
     func forget(windowID: CGWindowID) {
+        lock.lock()
         marked = marked.filter { $0.windowID != windowID }
+        lock.unlock()
     }
 }

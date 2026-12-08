@@ -1349,6 +1349,7 @@ class WindowManager {
 
         startMouseTracking()
         startHyprGrab()
+        MainThreadStallMonitor.shared.start()
         updateTrackpadSwipeTap()
         screenshotPicker.onChange = { [weak self] open in
             guard let self, self.isRunning else { return }
@@ -3883,10 +3884,12 @@ class WindowManager {
         }
         guard Self.runsWhilePaused(action) || config.enabled else { return }
         suppressions.suppress(.mouseFocus, for: SuppressionDelay.mouseFocus)
+        let started = CACurrentMediaTime()
         handleAction(action)
         // a workspace switch or the scratchpad mid-drag changes where the
         // drop would land, even with the pointer standing still
         tiledDrag.refreshPreview()
+        ActionTiming.record(ActionDispatcher.discriminator(for: action), started: started)
     }
 
     static func runsWhilePaused(_ action: Action) -> Bool {

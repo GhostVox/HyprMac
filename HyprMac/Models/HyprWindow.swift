@@ -35,10 +35,14 @@ class HyprWindow: Equatable, Hashable {
     /// keep theirs, so `adoptNewerCachedFrame` settles which one is current.
     var cachedFrame: CGRect? {
         didSet {
+            // a layout pass writes several apps' windows at once
+            Self.stampLock.lock()
             Self.frameStampCounter &+= 1
             cachedFrameStamp = Self.frameStampCounter
+            Self.stampLock.unlock()
         }
     }
+    private static let stampLock = NSLock()
 
     /// Order of the last `cachedFrame` set or clear across every instance.
     /// 0 means never set.
