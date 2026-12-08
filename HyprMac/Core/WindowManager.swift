@@ -3492,46 +3492,40 @@ class WindowManager {
         }
         hyprLog(.notice, .mouse, "Hypr grab: wid=\(id) from (\(Int(press.x)),\(Int(press.y)))")
         window.raise()
+        // the window's own cache no longer says where it is
+        window.cachedFrame = nil
         hyprGrab = HyprGrab(window: window, press: press, origin: frame.origin)
+        hyprGrabTap.mover.begin(element: window.element, origin: frame.origin, press: press)
         moveHyprGrab(to: point)
     }
 
-    /// Moves are coalesced: the tap queues one per drag event, and only the
-    /// latest is written once the main thread gets to it.
+    /// The window follows the pointer through the tap's mover, off this
+    /// thread. Here only the drop preview moves, at the tap's preview rate.
     private func moveHyprGrab(to point: CGPoint) {
         guard hyprGrab != nil else { return }
-        let scheduled = hyprGrab?.pending != nil
-        hyprGrab?.pending = point
         mouseDragLifecycle.observeDrag(hyprHeld: true)
-        guard !scheduled else { return }
-        DispatchQueue.main.async { [weak self] in self?.flushHyprGrab() }
-    }
-
-    private func flushHyprGrab() {
-        guard let grab = hyprGrab, let point = grab.pending else { return }
-        hyprGrab?.pending = nil
-        let origin = CGPoint(x: grab.origin.x + point.x - grab.press.x,
-                             y: grab.origin.y + point.y - grab.press.y)
-        _ = grab.window.writePosition(origin)
+        hyprGrabTap.mover.move(to: point)
         tiledDrag.updateTiledDropPreview(at: point)
     }
 
     /// The release: the last move lands, then the drop runs through the
-    /// tiled drag path as a swap with the tile under the pointer.
+    /// tiled drag path, a swap on the window's own screen.
     private func endHyprGrab(at point: CGPoint) {
-        guard hyprGrab != nil else { return }
-        moveHyprGrab(to: point)
-        flushHyprGrab()
-        let press = hyprGrab?.press
+        guard let grab = hyprGrab else { return }
         hyprGrab = nil
         tiledDrag.endTiledDropPreview()
         // a swap on the window's own screen. dropped on another screen it
         // joins that screen's layout beside the tile under the pointer, as
         // in Hyprland, instead of trading places with it
-        let sameScreen = press.map { screenIndex(atCG: $0) == screenIndex(atCG: point) } ?? true
-        tiledDrag.handleMouseUp(TiledDragRelease(pointer: point, swapRequested: sameScreen, sawDragEvent: true))
-        mouseDragLifecycle.finishPress()
-        mouseDownPointCG = nil
+        let sameScreen = screenIndex(atCG: grab.press) == screenIndex(atCG: point)
+        hyprGrabTap.mover.finish(at: point) { [weak self] in
+            guard let self else { return }
+            grab.window.cachedFrame = nil
+            self.tiledDrag.handleMouseUp(TiledDragRelease(pointer: point, swapRequested: sameScreen,
+                                                          sawDragEvent: true))
+            self.mouseDragLifecycle.finishPress()
+            self.mouseDownPointCG = nil
+        }
     }
 
     /// The index of the screen holding a CG point, nil off every screen.

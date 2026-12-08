@@ -18,8 +18,14 @@ final class HyprGrabTap {
     /// main thread: a grab started past the drag threshold, at the press
     /// point and the current point (CG, y down)
     var onBegin: (_ press: CGPoint, _ point: CGPoint) -> Void = { _, _ in }
-    /// main thread: the pointer moved during a grab
+    /// main thread: the pointer moved during a grab. At most about 30 a
+    /// second: it only moves the drop preview. The window itself follows
+    /// every move through `mover`, straight from the tap thread
     var onMove: (_ point: CGPoint) -> Void = { _ in }
+    let mover = HyprGrabMover()
+    private static let previewInterval: CFAbsoluteTime = 1.0 / 30
+    // tap thread only
+    private var lastPreview: CFAbsoluteTime = 0
     /// main thread: the button came up during a grab
     var onEnd: (_ point: CGPoint) -> Void = { _ in }
 
@@ -177,7 +183,12 @@ final class HyprGrabTap {
                 return nil
             case .grabbing:
                 let point = event.location
-                DispatchQueue.main.async { [weak self] in self?.onMove(point) }
+                mover.move(to: point)
+                let now = CFAbsoluteTimeGetCurrent()
+                if now - lastPreview >= Self.previewInterval {
+                    lastPreview = now
+                    DispatchQueue.main.async { [weak self] in self?.onMove(point) }
+                }
                 return nil
             }
         case .leftMouseUp:
@@ -206,6 +217,76 @@ final class HyprGrabTap {
             }
         default:
             return Unmanaged.passUnretained(event)
+        }
+    }
+}
+
+/// Moves a grabbed window off the main thread.
+///
+/// An AX position write is a round trip to the window's app, and a slow app
+/// (Teams, Chrome under load) holds it for tens of milliseconds. Written
+/// from the main thread once per drag event, the window lagged the pointer
+/// and everything else on the main thread waited behind it. Here one serial
+/// queue writes, the tap thread feeds it the pointer directly, and only the
+/// newest point is ever written: a slow write skips the points that came in
+/// meanwhile instead of queueing them.
+final class HyprGrabMover {
+    private let queue = DispatchQueue(label: "HyprMac.HyprGrabMover", qos: .userInteractive)
+    private let lock = NSLock()
+    private var element: AXUIElement?
+    private var origin: CGPoint = .zero
+    private var press: CGPoint = .zero
+    private var pending: CGPoint?
+    private var writing = false
+
+    /// Main thread, at the grab: the window and where it stood at the press.
+    func begin(element: AXUIElement, origin: CGPoint, press: CGPoint) {
+        lock.lock()
+        self.element = element
+        self.origin = origin
+        self.press = press
+        pending = nil
+        lock.unlock()
+    }
+
+    /// Any thread: the pointer is at `point`.
+    func move(to point: CGPoint) {
+        lock.lock()
+        guard element != nil else { lock.unlock(); return }
+        pending = point
+        let start = !writing
+        if start { writing = true }
+        lock.unlock()
+        if start { queue.async { [weak self] in self?.drain() } }
+    }
+
+    /// Main thread, at the release: `done` runs on the main thread once the
+    /// last point is written, so the drop reads where the window ended up.
+    func finish(at point: CGPoint, _ done: @escaping () -> Void) {
+        move(to: point)
+        queue.async { [weak self] in
+            self?.lock.lock()
+            self?.element = nil
+            self?.pending = nil
+            self?.lock.unlock()
+            DispatchQueue.main.async(execute: done)
+        }
+    }
+
+    private func drain() {
+        while true {
+            lock.lock()
+            guard let element, let point = pending else {
+                writing = false
+                lock.unlock()
+                return
+            }
+            pending = nil
+            var target = CGPoint(x: origin.x + point.x - press.x, y: origin.y + point.y - press.y)
+            lock.unlock()
+            if let value = AXValueCreate(.cgPoint, &target) {
+                AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, value)
+            }
         }
     }
 }

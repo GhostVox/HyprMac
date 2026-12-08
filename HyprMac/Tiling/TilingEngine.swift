@@ -681,10 +681,22 @@ class TilingEngine {
     /// explicit request; the window's own evidence still counts. If the app
     /// really refuses, the drop is restored as for any refusal.
     private func dragMinimumSize(for window: HyprWindow?) -> CGSize {
-        guard let window, minSizes.entry(for: window.windowID)?.provenance != .appHint else {
-            return .zero
-        }
-        return minimumSize(for: window)
+        guard let window else { return .zero }
+        let recorded = minSizes.entry(for: window.windowID)?.provenance == .appHint
+            ? .zero : minimumSize(for: window)
+        return Self.withDeclaredFloor(recorded, declared: declaredMinimum(window.windowID))
+    }
+
+    /// `recorded` raised to the window's own declared floor, per axis. The
+    /// window server's constraint is the window's word, not a sibling's: a
+    /// drop that ignored it planned a slot the window could not take (Rex,
+    /// 526 pt tall at least, sent into a 513 pt half) and every try was
+    /// refused for the overlap. An axis declaring nothing (0, or the 1 pt a
+    /// window with no floor reports) keeps the recorded value.
+    static func withDeclaredFloor(_ recorded: CGSize, declared: CGSize?) -> CGSize {
+        guard let declared else { return recorded }
+        return CGSize(width: declared.width > 1 ? max(recorded.width, declared.width) : recorded.width,
+                      height: declared.height > 1 ? max(recorded.height, declared.height) : recorded.height)
     }
 
     /// A drop the windows took. A borrowed hint it set aside comes down to
