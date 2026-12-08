@@ -2299,7 +2299,12 @@ class WindowManager {
     /// never: the scrim owns their stack. An app's pop-up never either: it
     /// closes when anything else is touched (#114).
     private func standInBlock(_ id: CGWindowID, in stack: [StackedWindow]) -> StandInBlock? {
-        let excluded = stateCache.popupWindowIDs.union(scratchpad.contains(id) ? [id] : [])
+        // the pop-up set can lag the window's own flag right after admission,
+        // and Rex's session switcher got a blank card that way; ask both, as
+        // the mouse tracker's isPopupWindow does
+        let isPopUp = stateCache.cachedWindows[id]?.isPopUpWindow == true
+        let excluded = stateCache.popupWindowIDs
+            .union(scratchpad.contains(id) || isPopUp ? [id] : [])
         return FloaterStandInPlan.standInBlock(id, floating: stateCache.floatingWindowIDs,
                                                hidden: stateCache.hiddenWindowIDs,
                                                excluded: excluded, in: stack)

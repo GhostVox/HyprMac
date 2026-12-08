@@ -4609,6 +4609,10 @@ class TilingEngine {
         guard let nodeA = a.tree.root.find(a.window), let nodeB = b.tree.root.find(b.window) else { return }
         nodeA.window = b.window
         nodeB.window = a.window
+        // siblings trade places at their own sizes, as BSPTree.swap does
+        if let parent = nodeA.parent, parent === nodeB.parent {
+            parent.splitRatio = 1 - parent.splitRatio
+        }
     }
 
     private func swapFit(_ a: SwapSide, _ b: SwapSide) -> SwapFit {
