@@ -37,6 +37,16 @@ class WindowManager {
     let focusGlide = FocusGlide()
     let floaterStandIn = FloaterStandIn()
     private let standInPressTap = StandInPressTap()
+    private let hyprGrabTap = HyprGrabTap()
+    /// A Hypr + drag in flight: the window, the press and the window's origin
+    /// at the press, and the latest pointer not yet written.
+    private struct HyprGrab {
+        let window: HyprWindow
+        let press: CGPoint
+        let origin: CGPoint
+        var pending: CGPoint?
+    }
+    private var hyprGrab: HyprGrab?
     private let trackpadSwipeTap = TrackpadSwipeTap()
     private let screenshotPicker = ScreenshotPickerWatcher()
     let mouseTracker = MouseTrackingManager()
@@ -558,6 +568,7 @@ class WindowManager {
         hotkeyManager.onHyprKeyDown = { [weak self] in
             guard let self, self.config.enabled else { return }
             self.hyprHeld = true
+            self.hyprGrabTap.setHyprHeld(true)
             let mousePressActive = self.mouseDragLifecycle.buttonDown
             self.mouseDragLifecycle.noteHyprKeyDown()
             // a latched Hypr turns the drop into a swap
@@ -590,6 +601,7 @@ class WindowManager {
         }
         hotkeyManager.onHyprKeyUp = { [weak self] in
             self?.hyprHeld = false
+            self?.hyprGrabTap.setHyprHeld(false)
             self?.focusBrackets.hide()
             self?.reassertFocusBorderAfterHyprRelease()
             NotificationCenter.default.post(name: .hyprMacHyprKeyChanged, object: nil, userInfo: ["down": false])
@@ -1322,6 +1334,7 @@ class WindowManager {
         dumpStateSignalSource = dumpSignal
 
         startMouseTracking()
+        startHyprGrab()
         updateTrackpadSwipeTap()
         screenshotPicker.onChange = { [weak self] open in
             guard let self, self.isRunning else { return }
@@ -1482,6 +1495,8 @@ class WindowManager {
         focusBorder.hideFloatingBorders()
         floaterStandIn.reset(reason: "stopped")
         standInPressTap.stop()
+        hyprGrabTap.stop()
+        hyprGrab = nil
         trackpadSwipeTap.stop()
         standInStack = nil
         dimmingOverlay.hideAll()
@@ -3430,6 +3445,83 @@ class WindowManager {
     /// `windows` may be a walk taken before a layout pass. Each window then
     /// takes the frame the pass read back (`adoptNewerCachedFrame`); the
     /// walk's own frame is the one the pass replaced.
+    // MARK: Hypr + drag anywhere
+
+    private func startHyprGrab() {
+        hyprGrabTap.onBegin = { [weak self] press, point in self?.beginHyprGrab(press: press, point: point) }
+        hyprGrabTap.onMove = { [weak self] point in self?.moveHyprGrab(to: point) }
+        hyprGrabTap.onEnd = { [weak self] point in self?.endHyprGrab(at: point) }
+        hyprGrabTap.setHyprHeld(hyprHeld)
+        updateHyprGrabZones()
+        hyprGrabTap.start()
+    }
+
+    /// The tiles a Hypr grab may start on and the visible floaters above
+    /// them, for the tap thread.
+    private func updateHyprGrabZones() {
+        let tiles = Array(mouseTracker.tiledPositions().values)
+        let floaters = stateCache.floatingWindowIDs.compactMap { id -> CGRect? in
+            guard workspaceManager.isWindowVisible(id) else { return nil }
+            return stateCache.cachedWindows[id]?.cachedFrame ?? stateCache.cachedWindows[id]?.frame
+        }
+        hyprGrabTap.update(tiles: tiles, floaters: floaters)
+    }
+
+    /// Past the drag threshold: the tiled drag captures the press as it
+    /// would for a title-bar drag, with the swap latched, and the window
+    /// comes up to follow the pointer.
+    private func beginHyprGrab(press: CGPoint, point: CGPoint) {
+        guard isRunning, config.enabled else { return }
+        mouseDragLifecycle.beginPress(hyprHeld: true)
+        mouseDownPointCG = press
+        tiledDrag.handleMouseDown(at: press)
+        guard let id = tiledDrag.pressedTileID, let window = stateCache.cachedWindows[id],
+              let frame = window.cachedFrame ?? window.frame else {
+            hyprLog(.notice, .mouse, "Hypr grab at (\(Int(press.x)),\(Int(press.y))): no tile to take")
+            tiledDrag.cancel()
+            mouseDragLifecycle.finishPress()
+            mouseDownPointCG = nil
+            return
+        }
+        hyprLog(.debug, .mouse, "Hypr grab: wid=\(id) from (\(Int(press.x)),\(Int(press.y)))")
+        window.raise()
+        hyprGrab = HyprGrab(window: window, press: press, origin: frame.origin)
+        moveHyprGrab(to: point)
+    }
+
+    /// Moves are coalesced: the tap queues one per drag event, and only the
+    /// latest is written once the main thread gets to it.
+    private func moveHyprGrab(to point: CGPoint) {
+        guard hyprGrab != nil else { return }
+        let scheduled = hyprGrab?.pending != nil
+        hyprGrab?.pending = point
+        mouseDragLifecycle.observeDrag(hyprHeld: true)
+        guard !scheduled else { return }
+        DispatchQueue.main.async { [weak self] in self?.flushHyprGrab() }
+    }
+
+    private func flushHyprGrab() {
+        guard let grab = hyprGrab, let point = grab.pending else { return }
+        hyprGrab?.pending = nil
+        let origin = CGPoint(x: grab.origin.x + point.x - grab.press.x,
+                             y: grab.origin.y + point.y - grab.press.y)
+        _ = grab.window.writePosition(origin)
+        tiledDrag.updateTiledDropPreview(at: point)
+    }
+
+    /// The release: the last move lands, then the drop runs through the
+    /// tiled drag path as a swap with the tile under the pointer.
+    private func endHyprGrab(at point: CGPoint) {
+        guard hyprGrab != nil else { return }
+        moveHyprGrab(to: point)
+        flushHyprGrab()
+        hyprGrab = nil
+        tiledDrag.endTiledDropPreview()
+        tiledDrag.handleMouseUp(TiledDragRelease(pointer: point, swapRequested: true, sawDragEvent: true))
+        mouseDragLifecycle.finishPress()
+        mouseDownPointCG = nil
+    }
+
     private func updatePositionCache(windows: [HyprWindow]? = nil) {
         tiledRectsMemo = nil // geometry may have changed — force live re-reads
         // and the window list: the chrome below reads frames from it
@@ -3455,6 +3547,7 @@ class WindowManager {
             }
         }
         refreshFloatingBorders(windows: allWindows, listed: listed)
+        updateHyprGrabZones()
         statusPresenter.updateMenuBarState()
         refreshWorkspaceOverview(windows: allWindows)
 
