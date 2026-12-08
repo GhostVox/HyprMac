@@ -624,6 +624,34 @@ final class MouseTrackingPopupTests: XCTestCase {
         XCTAssertEqual(focused, [11])
     }
 
+    // the same switcher with the pointer moving on over the tile and the
+    // next one: hover held focus off the pop-up only for the click's refocus,
+    // and the first move closed it
+    func testHoverLeavesAFocusedPopUpAloneUntilFocusMovesOn() {
+        windows = [
+            win(12, pid: otherPID, CGRect(x: 90, y: 82, width: 194, height: 237)),
+            win(11, CGRect(x: 0, y: 0, width: 800, height: 1000)),
+            win(13, pid: otherPID, CGRect(x: 808, y: 0, width: 800, height: 1000)),
+        ]
+        var cursor = CGPoint(x: 400, y: 600)
+        let tracker = makeTracker(cursor: .zero)
+        tracker.mouseLocationNS = { CGPoint(x: cursor.x, y: 1000 - cursor.y) }
+        tracker.isPopupWindow = { $0 == 12 }
+        last = 12
+
+        tracker.handleMouseMove()
+        cursor = CGPoint(x: 1200, y: 500)
+        tracker.handleMouseMove()
+        XCTAssertEqual(focused, [])
+        XCTAssertEqual(last, 12)
+
+        // a click elsewhere took focus off the pop-up: hover works again
+        last = 11
+        cursor = CGPoint(x: 1300, y: 500)
+        tracker.handleMouseMove()
+        XCTAssertEqual(focused, [13])
+    }
+
     // Settings over a tile, with the Colors panel beside it. hover crossing
     // them, and the refocus after a click in them, used to focus the tile
     // underneath: its app came to the front and the panel hid

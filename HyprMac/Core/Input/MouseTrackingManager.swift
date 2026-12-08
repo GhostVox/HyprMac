@@ -282,7 +282,25 @@ class MouseTrackingManager {
             hyprLog(.debug, .mouse, "ffm-bail: mouse-focus suppressed")
             return false
         }
+        if let popUp = focusedPopUpID() {
+            // like an open menu: the pop-up closes the moment focus leaves
+            // it, so hover over the window below it must not take focus. a
+            // click elsewhere moves focus and ends the pause
+            noteBlocked("focused pop-up \(popUp)")
+            hyprLog(.debug, .mouse, "ffm-bail: focused pop-up \(popUp)")
+            return false
+        }
         return true
+    }
+
+    /// The focused window when it is a visible floating pop-up (Rex's
+    /// session switcher, a popover-style AXSystemDialog at layer 0). Such a
+    /// pop-up closes as soon as focus leaves it, and the menu guards only
+    /// see menu-level windows.
+    private func focusedPopUpID() -> CGWindowID? {
+        let id = lastFocusedID()
+        guard id != 0, isPopupWindow(id), isWindowVisible(id), floatingWindowIDs().contains(id) else { return nil }
+        return id
     }
 
     /// Records why hover refused this move. One unchanged reason held for
@@ -453,9 +471,7 @@ class MouseTrackingManager {
         // in the window below, so the refocus 200 ms later handed focus back
         // to that window and closed the pop-up. openPopup above only sees
         // menu-level windows, and stackHit only a pop-up under the pointer
-        let focusedID = lastFocusedID()
-        if focusedID != 0, isPopupWindow(focusedID), isWindowVisible(focusedID),
-           floatingWindowIDs().contains(focusedID) {
+        if let focusedID = focusedPopUpID() {
             hyprLog(.notice, .mouse, "refocus under cursor skipped: focused pop-up wid=\(focusedID)")
             return
         }
