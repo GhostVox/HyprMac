@@ -3656,6 +3656,7 @@ class TilingEngine {
         return layoutEngine.smartInsertFitting(window, into: tree, maxDepth: maxDepth,
                                         rect: rect, skippingTenants: skippingTenants,
                                         preferringTenant: target,
+                                        pointer: target == nil ? nil : splitPointerSource(),
                                         minimumSize: minimumSize(for:))
     }
 
@@ -5081,6 +5082,9 @@ class TilingEngine {
     /// Wired by `WindowManager` to the focus record. nil splits by the
     /// right-to-left walk alone (see `splitTarget(in:)`).
     var splitTargetSource: () -> CGWindowID? = { nil }
+    /// The pointer in CG coordinates: a window splitting the focused tile
+    /// takes the half it is over, as Hyprland's dwindle does.
+    var splitPointerSource: () -> CGPoint? = { nil }
 
     /// Where a newcomer HyprMac sent to the cursor's monitor stood when it
     /// opened, so a refused pass rolls it back to that screen instead of

@@ -958,14 +958,14 @@ final class ScratchpadController {
             if activeID == target {
                 focused.raise()
                 focusController.recordFocus(id, reason: "scratchpad-send")
+                updatePositionCache()
             } else {
-                if let frameBeforeSend {
-                    focusBorder.flashInfo(message: sendBanner(target), around: frameBeforeSend,
-                                          windowID: id)
-                }
-                refocusUnderCursor()
+                // follow the window, as Hyprland's movetoworkspace special
+                // does: the scratchpad comes up with it focused, instead of
+                // the window vanishing behind a banner
+                updatePositionCache()
+                show(target, focusing: id)
             }
-            updatePositionCache()
         })
         hyprLog(.notice, .lifecycle, "sent '\(focused.title ?? "?")' (\(id)) to \(target)")
     }

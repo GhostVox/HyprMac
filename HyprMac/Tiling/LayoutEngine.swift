@@ -154,6 +154,7 @@ struct LayoutEngine {
                                   noting: ((SlotRefusal) -> Void)? = nil)
         -> (leaf: BSPNode, direction: SplitDirection)? {
         var leaves = tree.root.allLeavesRightToLeft()
+        let focusedTenant = preferred
         // the focused tile goes first in each pass. it still has to pass
         // every check below; when it does not, the walk carries on as before
         if let preferred, let index = leaves.firstIndex(where: { $0.window?.windowID == preferred }) {
@@ -187,7 +188,10 @@ struct LayoutEngine {
                 var preferredFit: PairFit?
 
                 for dir in directions {
-                    if pass == 0 {
+                    // Hyprland's dwindle splits the focused window: the
+                    // roomy-slot preference applies to the walk, not to it.
+                    // the minimums still have to fit (pairFit below)
+                    if pass == 0, focusedTenant == nil || leaf.window?.windowID != focusedTenant {
                         let (a, b) = splitRects(leafRect, dir: dir)
                         let childMin = min(min(a.width, a.height), min(b.width, b.height))
                         if childMin < minSlotDimension { continue }
@@ -219,12 +223,19 @@ struct LayoutEngine {
     /// `preferringTenant` is the focused tile, tried first in each pass.
     /// `logging: false` keeps it silent for `LayoutFit`, which must not log.
     @discardableResult
+    /// Whether a window splitting `rect` along `direction` goes on the left
+    /// or top half: the half the pointer is over. CG coordinates, y down.
+    static func newWindowGoesFirst(pointer: CGPoint, in rect: CGRect, direction: SplitDirection) -> Bool {
+        direction == .horizontal ? pointer.x < rect.midX : pointer.y < rect.midY
+    }
+
     func smartInsertFitting(_ window: HyprWindow,
                             into tree: BSPTree,
                             maxDepth: Int,
                             rect: CGRect,
                             skippingTenants: Set<CGWindowID> = [],
                             preferringTenant: CGWindowID? = nil,
+                            pointer: CGPoint? = nil,
                             logging: Bool = true,
                             minimumSize: (HyprWindow?) -> CGSize) -> Bool {
         if tree.root.isEmpty {
@@ -240,7 +251,15 @@ struct LayoutEngine {
         }
 
         let leaf = placement.leaf
-        leaf.insert(window)
+        // splitting the focused tile, the new window takes the half the
+        // pointer is over, as Hyprland's dwindle does (force_split = 0)
+        var first = false
+        if let pointer, let preferringTenant, leaf.window?.windowID == preferringTenant,
+           let leafRect = tree.rectForNode(leaf, in: rect, gap: gapSize, padding: outerPadding),
+           leafRect.contains(pointer) {
+            first = Self.newWindowGoesFirst(pointer: pointer, in: leafRect, direction: placement.direction)
+        }
+        leaf.insert(window, first: first)
         // the axis chosen now is the axis this split keeps. read off the
         // rect at every layout, a later ratio change or a constrained
         // neighbour flipped it and turned a stack into columns. a remembered

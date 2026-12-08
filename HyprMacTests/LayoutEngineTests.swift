@@ -382,12 +382,28 @@ final class LayoutEngineTests: XCTestCase {
         XCTAssertEqual(sibling(of: 4, in: tree), 1, "w2 is at the limit; w1 is the only leaf above it")
     }
 
-    func testAPreferredLeafUnderTheSlotFloorLosesToARoomierLeafInPassZero() {
-        // 500 floor: w2's 948x528 slot splits below it either way, w1's does not
+    func testAPreferredLeafUnderTheSlotFloorStillTakesTheSplit() {
+        // 500 floor: w2's 948x528 slot splits below it either way, w1's does
+        // not. Hyprland's dwindle splits the focused window all the same: the
+        // floor only orders the walk, and the minimums still have to fit
         let tree = threeTiles(layout)
         XCTAssertTrue(layout.smartInsertFitting(makeWindow(id: 4), into: tree, maxDepth: 3,
                                                 rect: bigRect, preferringTenant: 2, minimumSize: zeroMins))
-        XCTAssertEqual(sibling(of: 4, in: tree), 1)
+        XCTAssertEqual(sibling(of: 4, in: tree), 2)
+    }
+
+    // the new window takes the half of the focused tile the pointer is over
+    func testTheNewWindowTakesThePointersHalfOfTheFocusedTile() {
+        let wide = CGRect(x: 0, y: 0, width: 1000, height: 400)
+        let tall = CGRect(x: 0, y: 0, width: 400, height: 1000)
+        XCTAssertTrue(LayoutEngine.newWindowGoesFirst(pointer: CGPoint(x: 200, y: 200), in: wide,
+                                                      direction: .horizontal))
+        XCTAssertFalse(LayoutEngine.newWindowGoesFirst(pointer: CGPoint(x: 800, y: 200), in: wide,
+                                                       direction: .horizontal))
+        XCTAssertTrue(LayoutEngine.newWindowGoesFirst(pointer: CGPoint(x: 200, y: 100), in: tall,
+                                                      direction: .vertical))
+        XCTAssertFalse(LayoutEngine.newWindowGoesFirst(pointer: CGPoint(x: 200, y: 900), in: tall,
+                                                       direction: .vertical))
     }
 
     func testAPreferredLeafUnderTheSlotFloorWinsPassOneWhenNoLeafPassesPassZero() {
