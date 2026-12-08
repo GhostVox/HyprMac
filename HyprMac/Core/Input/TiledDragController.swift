@@ -187,7 +187,12 @@ final class TiledDragController {
     /// took gets one, once it is past the drag threshold. Whether it shows
     /// is the drop's own call: see `tiledDropPreviewFrame`.
     func updateTiledDropPreview(_ event: NSEvent) {
-        let point = TiledDragEvent.point(event: event, primaryHeight: displayManager.primaryScreenHeight)
+        updateTiledDropPreview(at: TiledDragEvent.point(event: event, primaryHeight: displayManager.primaryScreenHeight))
+    }
+
+    /// The same, from a CG point: a Hypr grab moves the window itself and
+    /// has no NSEvent for the drag.
+    func updateTiledDropPreview(at point: CGPoint) {
         if !dropPreview.isActive {
             guard isRunning, config.enabled, let snapshot = tiledDragHandler.pressSnapshot,
                   TiledDragEvent.isDrag(from: pressPoint(), to: point, sawDragEvent: true) else {
