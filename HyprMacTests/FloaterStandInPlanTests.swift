@@ -256,16 +256,27 @@ final class FloaterStandInPlanTests: XCTestCase {
     }
 
     func testTheCutMaskIsClearInsideARoundedCutAndOpaqueAtItsCorner() throws {
-        let image = try XCTUnwrap(ChromeCutMask.image(
+        // the mask is a path in the view's own space, y up
+        let path = ChromeCutMask.path(
             size: CGSize(width: 100, height: 100), topLeftCG: CGPoint(x: 0, y: 0),
             cuts: [ChromeCut(rect: CGRect(x: 50, y: 50, width: 50, height: 50), rounded: true)],
-            cornerRadius: 12, scale: 1))
-        let data = try XCTUnwrap(image.dataProvider?.data)
-        let bytes = CFDataGetBytePtr(data)!
-        func alpha(_ x: Int, _ yFromTop: Int) -> UInt8 { bytes[yFromTop * image.bytesPerRow + x * 4 + 3] }
-        XCTAssertEqual(alpha(10, 10), 255, "outside the cut the chrome draws")
-        XCTAssertEqual(alpha(75, 75), 0, "inside the cut it doesn't")
-        XCTAssertEqual(alpha(51, 51), 255, "the cut's rounded corner leaves the chrome")
+            cornerRadius: 12)
+        func draws(_ x: CGFloat, _ yFromTop: CGFloat) -> Bool { path.contains(CGPoint(x: x, y: 100 - yFromTop)) }
+        XCTAssertTrue(draws(10, 10), "outside the cut the chrome draws")
+        XCTAssertFalse(draws(75, 75), "inside the cut it doesn't")
+        XCTAssertTrue(draws(51, 51), "the cut's rounded corner leaves the chrome")
+    }
+
+    // a tile and a floater both above, overlapping: the overlap stays cut
+    func testOverlappingCutsStayCutWhereTheyOverlap() {
+        let path = ChromeCutMask.path(
+            size: CGSize(width: 100, height: 100), topLeftCG: .zero,
+            cuts: [ChromeCut(rect: CGRect(x: 0, y: 0, width: 60, height: 60), rounded: false),
+                   ChromeCut(rect: CGRect(x: 40, y: 40, width: 60, height: 60), rounded: false)],
+            cornerRadius: 0)
+        XCTAssertFalse(path.contains(CGPoint(x: 50, y: 50)), "both cuts cover it")
+        XCTAssertFalse(path.contains(CGPoint(x: 20, y: 80)), "the first cut alone")
+        XCTAssertTrue(path.contains(CGPoint(x: 80, y: 80)), "neither cut")
     }
 
     // MARK: ghosts (Zach's Teams window, 0.29.0)

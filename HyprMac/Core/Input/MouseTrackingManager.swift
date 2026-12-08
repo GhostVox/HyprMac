@@ -131,7 +131,7 @@ class MouseTrackingManager {
     var resolveTopmostWindowID: ((CGPoint) -> CGWindowID?)?
     // front-to-back on-screen windows. read through the TTL cache below.
     var readWindowList: () -> [StackedWindow]? = { WindowStacking.onScreen() }
-    var frontmostPID: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+    var frontmostPID: () -> pid_t? = { FrontmostAppCache.shared.pid }
     var ownPID: pid_t = getpid()
     var screenAt: (CGPoint) -> NSScreen? = { _ in nil }
     // the window the window server would give a click at a CG point
@@ -558,6 +558,8 @@ class MouseTrackingManager {
 
     func invalidateWindowListCache() {
         windowListCache = nil
+        // the press that opens a menu can also bring its app forward
+        FrontmostAppCache.shared.invalidate()
     }
 
     /// On-screen windows, front to back, no older than `maxAge`.
