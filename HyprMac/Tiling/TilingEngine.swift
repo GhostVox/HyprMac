@@ -3464,6 +3464,27 @@ class TilingEngine {
         }
     }
 
+    /// Slack between a declared floor and a kept size before the kept size
+    /// stops counting as evidence.
+    static let ignoredWriteSlack: CGFloat = 50
+
+    /// Whether a refused readback is an ignored write rather than a floor:
+    /// every refused axis kept the size it had before the write, and that
+    /// size is more than `ignoredWriteSlack` over the window's own declared
+    /// floor on the axis. With no declared floor, or an axis that moved, it
+    /// counts as before. Pure, for tests.
+    static func ignoredWriteIsNoFloor(before: CGSize, actual: CGSize,
+                                      widthConflict: Bool, heightConflict: Bool,
+                                      declared: CGSize?) -> Bool {
+        guard let declared, widthConflict || heightConflict else { return false }
+        func ignored(_ refused: Bool, _ before: CGFloat, _ actual: CGFloat, _ floor: CGFloat) -> Bool {
+            guard refused else { return true }
+            return floor > 1 && abs(actual - before) <= 1 && actual > floor + ignoredWriteSlack
+        }
+        return ignored(widthConflict, before.width, actual.width, declared.width)
+            && ignored(heightConflict, before.height, actual.height, declared.height)
+    }
+
     // both passes teach the same memory. the adjusted pass is where a
     // window that was given a bigger tile finally accepts a smaller frame
     // than the one it refused, and that accepted readback is the only
@@ -3471,6 +3492,22 @@ class TilingEngine {
     private func reconcile(_ result: FrameReadbackPoller.Result,
                            generation: UInt64) -> FrameReadbackPoller.Result {
         for obs in result.observations {
+            // a window that kept its size before the write, far above what
+            // it declares as its floor, ignored the write; that is no floor.
+            // Stix at 1674 wide (declared 87x33), asked for 833 while its
+            // scratchpad came up, was stored as 1674 wide at least and every
+            // split was refused after
+            if let before = obs.preWriteSize,
+               Self.ignoredWriteIsNoFloor(before: before, actual: obs.actual,
+                                          widthConflict: obs.widthConflict,
+                                          heightConflict: obs.heightConflict,
+                                          declared: declaredMinimum(obs.window.windowID)) {
+                hyprLog(.notice, .tiling, "no floor from an ignored write: wid=\(obs.window.windowID)"
+                        + " bundle=\(obs.window.bundleID ?? "none") target=\(Self.sizeText(obs.target))"
+                        + " read=\(Self.sizeText(obs.actual)) declared="
+                        + (declaredMinimum(obs.window.windowID).map { Self.sizeText($0) } ?? "none"))
+                continue
+            }
             // stamp only what was actually written, so a retry's bypass
             // cannot skip an older bound that this pass left alone
             if minSizes.recordObserved(obs.window, target: obs.target, actual: obs.actual,
