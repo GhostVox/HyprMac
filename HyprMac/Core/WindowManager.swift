@@ -4927,6 +4927,9 @@ private extension WindowManager {
             self?.actionDispatcher.cursorMoveOrigin(id)
         }
         // the tile a new window splits: the one HyprMac last focused
+        tilingEngine.splitPointerSource = { [weak self] in
+            self.map { $0.displayManager.flippedY(NSEvent.mouseLocation) }
+        }
         tilingEngine.splitTargetSource = { [weak self] in
             guard let self else { return nil }
             let id = self.focusBorder.trackedWindowID ?? self.focusController.lastFocusedID

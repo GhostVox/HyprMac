@@ -130,7 +130,10 @@ class BSPNode {
     /// user-set split earlier), the new window takes the slot the old
     /// one vacated and the ratio plus override are stashed in the
     /// pending fields for `applySavedRatios`.
-    func insert(_ newWindow: HyprWindow) {
+    /// `first` puts the new window on the left or top, as Hyprland's dwindle
+    /// does when the pointer is on that half of the tile it splits. A
+    /// remembered boundary still decides its own side.
+    func insert(_ newWindow: HyprWindow, first: Bool = false) {
         guard isLeaf else { return }
 
         let existing = self.window
@@ -140,7 +143,7 @@ class BSPNode {
         let restoredRatio = self.savedSplitRatio
         let restoredOverride = self.savedSplitOverride
         let restoredOverrideIsAutomatic = self.savedSplitOverrideIsAutomatic
-        let newWindowGoesLeft = restoredRatio != nil && self.savedChildWasLeft == true
+        let newWindowGoesLeft = restoredRatio != nil ? self.savedChildWasLeft == true : first
 
         self.window = nil
         self.splitRatio = TilingConfig.defaultRatio
