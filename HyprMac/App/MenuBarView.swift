@@ -487,6 +487,27 @@ enum MenuBarPresentation {
         return image
     }
 
+    /// The workspace whose number sits `x` points from the left edge of the
+    /// strip `numbersImage` draws, for a click on the menu bar item. Each
+    /// number owns half the gap on either side, so a click between two lands
+    /// on the nearer one. nil on the scratchpad mark, the fullscreen icon or
+    /// past the strip's ends: those clicks open the menu as before.
+    static func numbersWorkspace(at x: CGFloat, entries: [MenuBarNumberEntry],
+                                 scratchpadHasWindows: Bool = false,
+                                 fullscreen: Bool = false) -> Int? {
+        guard !fullscreen, !entries.isEmpty else { return nil }
+        var left: CGFloat = scratchpadHasWindows ? badgeWidth(numbersText("S")) + numbersStripGap : 0
+        for (index, entry) in entries.enumerated() {
+            let width = ceil(numbersText("\(entry.id)").size().width)
+                + (entry.isActive ? numbersBadgePadding : numbersPlainPadding)
+            let lead = index == 0 ? 0 : numbersGap / 2
+            let trail = index == entries.count - 1 ? 0 : numbersGap / 2
+            if x >= left - lead, x < left + width + trail { return entry.id }
+            left += width + numbersGap
+        }
+        return nil
+    }
+
     /// The scratchpad mark alone, for the menu's Workspaces panel.
     static func scratchpadMarkImage(visible: Bool) -> NSImage {
         let mark = numbersText("S")
