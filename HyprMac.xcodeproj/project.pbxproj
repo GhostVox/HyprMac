@@ -147,6 +147,7 @@
 		46B898A27F7F6AC0D84CF9F4 /* ExperimentalFeature.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D561CA8D7877ADA7B0ECD4E /* ExperimentalFeature.swift */; };
 		47A9ADFFAC079EAC81ACE808 /* WindowCornerRadius.swift in Sources */ = {isa = PBXBuildFile; fileRef = E63DDE5C9FB47A25D46EA669 /* WindowCornerRadius.swift */; };
 		48FB83AFE82217ECD044B8EB /* RectSubtractionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16F373ABD7B737187A46493 /* RectSubtractionTests.swift */; };
+		49163F9CC9D3F3C82A4003B7 /* MenuBarNumberClicks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6646D663868B6F98DA75328B /* MenuBarNumberClicks.swift */; };
 		492F188FFE5E7E9FCCAF42BB /* HyprKeyPickerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D568478EEC93DE00AEA47C7 /* HyprKeyPickerTests.swift */; };
 		49B97DA976D5A62FE5B243DC /* ColorPickerRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65F2F88E3A815333F6542EEA /* ColorPickerRow.swift */; };
 		4A689C2A5D40180C2F04ED7B /* UpdateState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFFA31BF489F507434821D8 /* UpdateState.swift */; };
@@ -425,6 +426,7 @@
 		D0F7E9093162AFE0D4B5AE56 /* BSPNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = D14B540996EBFC8839339556 /* BSPNode.swift */; };
 		D1D7B694AE9DF8EE5462AC61 /* OwnPanelTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = F37DB07FD01AEF4E18C96706 /* OwnPanelTracker.swift */; };
 		D1DF9408D40B20ADFE58C85D /* HoverResponseRateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 075CB706E42649E175CB784A /* HoverResponseRateTests.swift */; };
+		D22E705D22FB990BE1E3230B /* MenuBarNumberClicks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6646D663868B6F98DA75328B /* MenuBarNumberClicks.swift */; };
 		D2364C0428C5CEDC5AF46D76 /* KeybindDisplayHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7681B5C6FAEC2BFB53A30743 /* KeybindDisplayHelpers.swift */; };
 		D2DE1A61B9227A3FDE64EFB4 /* ScratchpadKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8355EE9CC0209F3DEB236586 /* ScratchpadKeyTests.swift */; };
 		D380E4A1BDD2AD4281299E72 /* KeybindDecoderToleranceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3521F94E7B0FCC0E03B50D3 /* KeybindDecoderToleranceTests.swift */; };
@@ -746,6 +748,7 @@
 		64E97E23BFC7B85A7E6BF506 /* ResizeDirectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResizeDirectionTests.swift; sourceTree = "<group>"; };
 		6535D4614E443F170C85C4DB /* FailedTilePrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FailedTilePrompt.swift; sourceTree = "<group>"; };
 		65F2F88E3A815333F6542EEA /* ColorPickerRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorPickerRow.swift; sourceTree = "<group>"; };
+		6646D663868B6F98DA75328B /* MenuBarNumberClicks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarNumberClicks.swift; sourceTree = "<group>"; };
 		66D21946C610CB845DEC5502 /* WindowRule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowRule.swift; sourceTree = "<group>"; };
 		68CFCEAAF2760DA0B495BD03 /* ScratchpadConfigTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScratchpadConfigTests.swift; sourceTree = "<group>"; };
 		68F3C17F26B93203A2CDE8B7 /* DeclaredSizeLimitsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeclaredSizeLimitsTests.swift; sourceTree = "<group>"; };
@@ -1033,6 +1036,7 @@
 				2D561CA8D7877ADA7B0ECD4E /* ExperimentalFeature.swift */,
 				A034E555A586C182E187021F /* HyprMacApp.swift */,
 				A202B01AD893174E99223B4E /* LoginItemController.swift */,
+				6646D663868B6F98DA75328B /* MenuBarNumberClicks.swift */,
 				23220FDBA7BCF857E8EBC0F0 /* MenuBarView.swift */,
 				314479E8E141C0265258525E /* OverlayPreview.swift */,
 				4DE4B38D2D91458BAC30BCFB /* ProbeFrame.swift */,
@@ -1749,6 +1753,7 @@
 				1E74EEB2E86AD54085FF68AC /* LogFile.swift in Sources */,
 				7CA92290394EA75D99BE6EF3 /* LoginItemController.swift in Sources */,
 				AA1730447E62F6ED18EAE262 /* MakeItYours.swift in Sources */,
+				D22E705D22FB990BE1E3230B /* MenuBarNumberClicks.swift in Sources */,
 				1CE8BFDB73C690ADABECD3C3 /* MenuBarView.swift in Sources */,
 				C59F755D984292EB1E5B57CD /* MinSizeMemory.swift in Sources */,
 				27F175436F430C8EC82672E1 /* MinimaRevalidation.swift in Sources */,
@@ -1948,6 +1953,7 @@
 				6279D0B4D84FFB3FBAE7C9ED /* LogFile.swift in Sources */,
 				353758CC19312ED160662C49 /* LoginItemController.swift in Sources */,
 				BA4F191DCF3A2726AF16DFAE /* MakeItYours.swift in Sources */,
+				49163F9CC9D3F3C82A4003B7 /* MenuBarNumberClicks.swift in Sources */,
 				0FC4AF3EF564386A97DBECD0 /* MenuBarView.swift in Sources */,
 				ACF3A959B5C8C979F7C9169F /* MinSizeMemory.swift in Sources */,
 				017A249199B7F80BF9F3D051 /* MinimaRevalidation.swift in Sources */,

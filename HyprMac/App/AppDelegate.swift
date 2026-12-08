@@ -12,6 +12,7 @@ import Cocoa
 /// manager and restores the Caps Lock remap.
 class AppDelegate: NSObject, NSApplicationDelegate {
     var windowManager: WindowManager?
+    private var menuBarNumberClicks: MenuBarNumberClicks?
     private var whatsNewController: WhatsNewWindowController?
     private var stage: StageSession?
     private var permissionPollTimer: Timer?
@@ -235,6 +236,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if config.enabled {
             windowManager?.start()
         }
+        // a click on a number in the menu bar switches to that workspace
+        menuBarNumberClicks = MenuBarNumberClicks { [weak self] workspace in
+            self?.windowManager?.handleAction(.switchWorkspace(workspace))
+        }
+        menuBarNumberClicks?.start()
         checkFirstLaunchOrUpdate()
     }
 

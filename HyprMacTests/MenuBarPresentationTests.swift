@@ -2,6 +2,32 @@ import XCTest
 @testable import HyprMac
 
 final class MenuBarPresentationTests: XCTestCase {
+    // a click along the strip names each number in order, and every point of
+    // the strip from its first number to its last names one of them
+    func testAClickOnTheStripNamesTheNumberUnderIt() {
+        let entries = MenuBarPresentation.workspaceNumberEntries(active: [3], occupied: [1, 3, 10])
+        let width = MenuBarPresentation.numbersImage(entries)!.size.width
+        var hits: [Int?] = []
+        for x in stride(from: CGFloat(0), to: width, by: 0.5) {
+            let hit = MenuBarPresentation.numbersWorkspace(at: x, entries: entries)
+            XCTAssertNotNil(hit, "x=\(x) of \(width) is on the strip")
+            if hits.last != hit { hits.append(hit) }
+        }
+        XCTAssertEqual(hits, [1, 3, 10])
+        XCTAssertNil(MenuBarPresentation.numbersWorkspace(at: -1, entries: entries))
+        XCTAssertNil(MenuBarPresentation.numbersWorkspace(at: width, entries: entries))
+    }
+
+    // the scratchpad mark and the fullscreen icon open the menu
+    func testAClickOnTheScratchpadMarkOrFullscreenIconNamesNoWorkspace() {
+        let entries = MenuBarPresentation.workspaceNumberEntries(active: [2], occupied: [2, 5])
+        XCTAssertNil(MenuBarPresentation.numbersWorkspace(at: 2, entries: entries, scratchpadHasWindows: true))
+        let width = MenuBarPresentation.numbersImage(entries, scratchpadHasWindows: true)!.size.width
+        XCTAssertEqual(MenuBarPresentation.numbersWorkspace(at: width - 1, entries: entries,
+                                                            scratchpadHasWindows: true), 5)
+        XCTAssertNil(MenuBarPresentation.numbersWorkspace(at: 2, entries: entries, fullscreen: true))
+    }
+
     // the voiceover text lists only workspaces in use, in plain words
     func testWorkspaceNumbersReadAsPlainWords() {
         XCTAssertEqual(MenuBarPresentation.workspaceNumbers(
