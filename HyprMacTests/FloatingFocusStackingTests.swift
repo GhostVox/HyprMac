@@ -598,6 +598,32 @@ final class MouseTrackingPopupTests: XCTestCase {
         XCTAssertEqual(last, 11)
     }
 
+    // Rex's session switcher: a click on a button in a tile opens a layer-0
+    // pop-up (AXSystemDialog) beside the pointer, and the pop-up takes focus.
+    // the refocus after that click found the tile under the pointer and
+    // focused it, and the switcher closed as soon as it lost focus
+    func testTheRefocusAfterAClickLeavesAFocusedPopUpAlone() {
+        windows = [
+            win(12, pid: otherPID, CGRect(x: 90, y: 82, width: 194, height: 237)),
+            win(11, CGRect(x: 0, y: 0, width: 800, height: 1000)),
+            win(13, pid: otherPID, CGRect(x: 808, y: 0, width: 800, height: 1000)),
+        ]
+        var isPopUp = true
+        let tracker = makeTracker(cursor: CGPoint(x: 120, y: 40))
+        tracker.isPopupWindow = { isPopUp && $0 == 12 }
+        last = 12
+
+        tracker.refocusUnderCursor(afterMouseUp: true)
+        XCTAssertEqual(focused, [])
+        XCTAssertEqual(last, 12)
+
+        // an ordinary floater keeps the old behaviour: the click's refocus
+        // follows the tile under the pointer
+        isPopUp = false
+        tracker.refocusUnderCursor(afterMouseUp: true)
+        XCTAssertEqual(focused, [11])
+    }
+
     // Settings over a tile, with the Colors panel beside it. hover crossing
     // them, and the refocus after a click in them, used to focus the tile
     // underneath: its app came to the front and the panel hid

@@ -447,6 +447,18 @@ class MouseTrackingManager {
         // under the cursor through them
         guard !menuTracking, !dockIsActive, !isOwnUIOpen() else { return }
         if afterMouseUp, isMouseFocusSuppressed() { return }
+        // an app pop-up that holds focus (Rex's session switcher, a
+        // popover-style AXSystemDialog at layer 0) closes the moment focus
+        // leaves it. the click that opened it left the pointer on the button
+        // in the window below, so the refocus 200 ms later handed focus back
+        // to that window and closed the pop-up. openPopup above only sees
+        // menu-level windows, and stackHit only a pop-up under the pointer
+        let focusedID = lastFocusedID()
+        if focusedID != 0, isPopupWindow(focusedID), isWindowVisible(focusedID),
+           floatingWindowIDs().contains(focusedID) {
+            hyprLog(.notice, .mouse, "refocus under cursor skipped: focused pop-up wid=\(focusedID)")
+            return
+        }
         let mouseNS = mouseLocationNS()
         let cgY = primaryScreenHeight() - mouseNS.y
         let cgPoint = CGPoint(x: mouseNS.x, y: cgY)
