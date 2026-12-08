@@ -5032,6 +5032,7 @@ private extension WindowManager {
             self?.actionDispatcher.cursorMoveOrigin(id)
         }
         // the tile a new window splits: the one HyprMac last focused
+        tilingEngine.slideWindows = true
         tilingEngine.splitPointerSource = { [weak self] in
             self.map { $0.displayManager.flippedY(NSEvent.mouseLocation) }
         }

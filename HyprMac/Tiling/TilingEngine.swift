@@ -1145,6 +1145,34 @@ class TilingEngine {
     /// `.crossMonitor` release landed on, re-read for every staleness check.
     /// nil there means that screen cannot take the window, and the release
     /// restores as a drop with no target always has.
+    /// A drag swap's windows slide to where the drop will lay them out: the
+    /// dragged one from where the pointer left it, the target from its slot.
+    /// The layout is the drop's own (the source tree with the two swapped),
+    /// laid out without AX; the drop then writes and verifies as before.
+    private func slideDragSwap(_ snapshot: TiledDragSnapshot, targetID: CGWindowID) {
+        let clone = snapshot.originalTree.deepClone()
+        guard let dragged = clone.allWindows.first(where: { $0.windowID == snapshot.draggedID }),
+              let target = clone.allWindows.first(where: { $0.windowID == targetID }) else { return }
+        clone.swap(dragged, target)
+        let context = snapshot.context
+        let landing = Dictionary(clone.layout(in: context.usableFrame, gap: context.gap,
+                                              padding: context.padding).map { ($0.0.windowID, $0.1) },
+                                 uniquingKeysWith: { first, _ in first })
+        var slides: [WindowSlide.Slide] = []
+        for window in [dragged, target] {
+            guard let to = landing[window.windowID] else { continue }
+            let from: CGPoint?
+            if window.windowID == snapshot.draggedID {
+                from = window.readPosition().1
+            } else {
+                from = snapshot.originalFrames[window.windowID]?.origin
+            }
+            guard let from else { continue }
+            slides.append(.init(element: window.element, from: from, to: to.origin))
+        }
+        WindowSlide.run(slides)
+    }
+
     func dropTiledDrag(
         _ snapshot: TiledDragSnapshot,
         mode: TiledDragMode?,
@@ -1191,6 +1219,9 @@ class TilingEngine {
                     })
             }
         } else {
+            if slideWindows, case let .swap(targetID)? = mode {
+                slideDragSwap(snapshot, targetID: targetID)
+            }
             outcome = transaction.dropRelease(snapshot, mode: mode,
                                               currentContext: currentContext)
         }
@@ -4794,11 +4825,22 @@ class TilingEngine {
         // cold app there held the start back; across screens the first
         // screen's whole pass did too. the readback still settles what lands
         let announce = onTeleportWillWrite
+        let planned = plannedSwapMoves(sides, before: before)
         if let announce {
-            announce(plannedSwapMoves(sides, before: before))
+            announce(planned)
             onTeleportWillWrite = nil
         }
         defer { if announce != nil { onTeleportWillWrite = announce } }
+        // the windows themselves slide to their new slots, on one screen;
+        // the pass below then sizes them and verifies what landed
+        if slideWindows, sides.count == 1 {
+            let members = Dictionary(sides.flatMap(\.tree.allWindows).map { ($0.windowID, $0) },
+                                     uniquingKeysWith: { first, _ in first })
+            WindowSlide.run(planned.compactMap { move in
+                members[move.windowID].map { WindowSlide.Slide(element: $0.element, from: move.from.origin,
+                                                               to: move.to.origin) }
+            })
+        }
         let generation = beginLayoutGeneration()
         var accepted: LayoutApplicationOutcome?
         for (index, side) in sides.enumerated() {
@@ -5085,6 +5127,9 @@ class TilingEngine {
     /// The pointer in CG coordinates: a window splitting the focused tile
     /// takes the half it is over, as Hyprland's dwindle does.
     var splitPointerSource: () -> CGPoint? = { nil }
+    /// Swaps slide the real windows to their new slots (`WindowSlide`).
+    /// Off in tests, which have no windows to move.
+    var slideWindows = false
 
     /// Where a newcomer HyprMac sent to the cursor's monitor stood when it
     /// opened, so a refused pass rolls it back to that screen instead of
