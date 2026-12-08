@@ -527,7 +527,7 @@ final class ScratchpadKeyControllerTests: XCTestCase {
         scratchpad.sendFocusedWindow()
 
         XCTAssertEqual(scratchpad.scratchpad(of: 1), custom)
-        XCTAssertNil(scratchpad.activeID, "parked, with the banner")
+        XCTAssertEqual(scratchpad.activeID, custom, "the scratchpad comes up with the window, as in Hyprland")
         XCTAssertEqual(scratchpad.sendBanner(custom), "→ Terminal")
         XCTAssertEqual(scratchpad.sendBanner(.main), "→ scratchpad")
     }
