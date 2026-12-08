@@ -399,13 +399,23 @@ class BSPTree {
         root.find(window) != nil
     }
 
-    /// Swap the windows occupying two leaves. Topology and ratios are
-    /// preserved — only the window references change. No-op if either window
-    /// isn't in the tree (callers handle cross-tree swaps separately).
+    /// Swap the windows occupying two leaves. Topology is preserved — only
+    /// the window references change. No-op if either window isn't in the
+    /// tree (callers handle cross-tree swaps separately).
+    ///
+    /// Two siblings trade places at their own sizes: the split between them
+    /// is mirrored, as Hyprland's swap looks. A split already moved off the
+    /// middle for one of them (a minimum height, a manual resize) would
+    /// otherwise hand that window the other's smaller slot, and a window
+    /// that cannot shrink into it refused the whole swap. Windows in
+    /// different splits keep the ratios as they are.
     func swap(_ a: HyprWindow, _ b: HyprWindow) {
         guard let nodeA = root.find(a), let nodeB = root.find(b) else { return }
         nodeA.window = b
         nodeB.window = a
+        if let parent = nodeA.parent, parent === nodeB.parent {
+            parent.splitRatio = 1 - parent.splitRatio
+        }
     }
 
     /// Hyprland-style togglesplit. Flips the parent node's split direction
