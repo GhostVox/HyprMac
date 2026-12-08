@@ -1330,7 +1330,20 @@ class WindowManager {
         // source pick it up on the main thread.
         signal(SIGUSR1, SIG_IGN)
         let dumpSignal = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
-        dumpSignal.setEventHandler { [weak self] in self?.statusPresenter.dumpState(reason: "SIGUSR1") }
+        dumpSignal.setEventHandler { [weak self] in
+            guard let self else { return }
+            self.statusPresenter.dumpState(reason: "SIGUSR1")
+            // the dim layers, so a stray shape on screen can be traced to its window
+            let states = self.dimmingOverlay.currentStates()
+            for (id, bounds) in self.dimmingOverlay.currentPathBounds().sorted(by: { $0.key < $1.key }) {
+                let state = states[id]
+                hyprLog(.notice, .lifecycle, "dim layer wid=\(id) bounds=\(bounds) "
+                        + "opacity target=\(state?.target ?? -1) present=\(state?.present ?? -1) "
+                        + "known=\(self.stateCache.cachedWindows[id] != nil) "
+                        + "tiled=\(self.stateCache.tiledPositions[id] != nil) "
+                        + "override=\(self.dimmingOverlay.fillOverride != nil)")
+            }
+        }
         dumpSignal.resume()
         dumpStateSignalSource = dumpSignal
 
