@@ -15,8 +15,9 @@ struct FrameSizingConfiguration {
     }
 
     var deadline: TimeInterval = 0.36
-    var pollInterval: TimeInterval = 0.03
-    var maximumAttempts: Int = 12
+    var pollInterval: TimeInterval = Self.livePollInterval
+    // 12 at the 30 ms poll: the samples a deadline holds
+    var maximumAttempts: Int = Int((0.36 / Self.livePollInterval).rounded(.up))
     var positionTolerance: CGFloat = 1
     var sizeTolerance: CGFloat = 1
     // cell-quantizing apps (terminals) round a target to whole character
@@ -86,6 +87,14 @@ struct FrameSizingConfiguration {
     /// not a failed rollback — the overlap is reported on the result
     /// instead of rejecting it.
     var correspondenceOnly = false
+    /// Each window's size as captured just before this pass, when the
+    /// caller had a capture. A window that reads back stable at exactly this
+    /// size, at its target origin, ignored its size write, and gets that
+    /// write once more inside the pass (see `FrameSizingAttempt.perform`).
+    var priorSizes: [CGWindowID: CGSize] = [:]
+    /// Each window's recorded minimum. A window that stands at its floor
+    /// already reads back unchanged when sized below it: no rewrite.
+    var knownFloors: [CGWindowID: CGSize] = [:]
     /// The budget for a pass that moves a window onto a screen with a
     /// different backing scale factor. The app redraws everything at the
     /// new scale while our AX calls wait behind it. On the MacBook's 2x
@@ -105,6 +114,15 @@ struct FrameSizingConfiguration {
     /// The most the deadline may grow to, by any budget: what is left of
     /// the attempt's whole budget when this pass starts. nil is no cap.
     var deadlineCap: TimeInterval?
+
+    /// The readback poll, 30 ms unless the `HyprMacPollIntervalMs` default
+    /// sets it (5 to 30 ms). Tuning only: the sleep between samples is most
+    /// of a pass's main-thread time, so a shorter poll ends a stable pass
+    /// sooner. `maximumAttempts` grows to fill the same deadline.
+    static let livePollInterval: TimeInterval = {
+        let ms = UserDefaults.standard.double(forKey: "HyprMacPollIntervalMs")
+        return ms >= 5 && ms <= 30 ? ms / 1000 : 0.03
+    }()
 
     /// `deadline`, within the cap.
     func capped(_ deadline: TimeInterval) -> TimeInterval {
