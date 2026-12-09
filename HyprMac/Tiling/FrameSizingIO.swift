@@ -42,6 +42,8 @@ struct FrameSizingIO {
     /// Live AX only, and opt in (`HyprMacParallelWrites`) until it is measured
     /// against real apps; a test's IO keeps the one ordered loop.
     var parallelWrites = false
+    /// Hold screen updates over the writes (`ScreenUpdateFreeze`). Live AX only.
+    var freezesScreen = false
     var suspectKey: (CGWindowID) -> FrameSuspects.Key = { FrameSuspects.Key(pid: 0, windowID: $0) }
 }
 
@@ -71,6 +73,7 @@ extension FrameSizingIO {
         io.serverFrame = { WindowStacking.bounds(of: $0) }
         io.suspects = .shared
         io.parallelWrites = UserDefaults.standard.bool(forKey: "HyprMacParallelWrites")
+        io.freezesScreen = ScreenUpdateFreeze.enabled
         io.suspectKey = { FrameSuspects.Key(pid: windows[$0]?.ownerPID ?? 0, windowID: $0) }
         if LogConfig.frameWriteTrace {
             io.traceFrame = { id in

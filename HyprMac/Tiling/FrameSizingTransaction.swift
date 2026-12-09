@@ -341,55 +341,72 @@ struct FrameSizingAttempt {
             return nil
         }
 
-        let groups = io.parallelWrites
-            ? Self.writeGroups(targets.map(\.windowID), pid: { io.suspectKey($0).pid }) : []
-        if groups.count > 1 {
-            // one thread per app: an AX setter is a round trip to its app,
-            // and a slow app held every other app's windows behind it.
-            // each app's windows keep their order and their enhanced-UI
-            // batch; the bookkeeping is merged once all are back
-            let byID = Dictionary(targets.map { ($0.windowID, $0) }, uniquingKeysWith: { first, _ in first })
-            let lock = NSLock()
-            var outcomes: [Int: (result: Result?, progress: Progress, timings: Timings,
-                                 settleStarts: [CGWindowID: TimeInterval])] = [:]
-            let base = progress
-            DispatchQueue.concurrentPerform(iterations: groups.count) { index in
-                var ownProgress = base
-                var ownTimings = Timings()
-                var ownSettle: [CGWindowID: TimeInterval] = [:]
-                var outcome: Result?
-                for id in groups[index] {
-                    guard let target = byID[id] else { continue }
-                    outcome = write(target, actualFrames: actualFrames, progress: &ownProgress,
-                                    timings: &ownTimings, settleStarts: &ownSettle,
-                                    checkpoint: interruption)
-                    if outcome != nil { break }
+        // the writes, under one screen freeze when that is on. returns the
+        // result that ends the pass early, or nil to go on to the readback
+        let hold = io.freezesScreen ? ScreenUpdateFreeze.begin(windowCount: targets.count) : nil
+        defer { hold?.end() }
+        let early: Result? = { () -> Result? in
+            let groups = io.parallelWrites
+                ? Self.writeGroups(targets.map(\.windowID), pid: { io.suspectKey($0).pid }) : []
+            if groups.count > 1 {
+                // one thread per app: an AX setter is a round trip to its app,
+                // and a slow app held every other app's windows behind it.
+                // each app's windows keep their order and their enhanced-UI
+                // batch; the bookkeeping is merged once all are back
+                let byID = Dictionary(targets.map { ($0.windowID, $0) }, uniquingKeysWith: { first, _ in first })
+                let lock = NSLock()
+                var outcomes: [Int: (result: Result?, progress: Progress, timings: Timings,
+                                     settleStarts: [CGWindowID: TimeInterval])] = [:]
+                let base = progress
+                DispatchQueue.concurrentPerform(iterations: groups.count) { index in
+                    var ownProgress = base
+                    var ownTimings = Timings()
+                    var ownSettle: [CGWindowID: TimeInterval] = [:]
+                    var outcome: Result?
+                    for id in groups[index] {
+                        guard let target = byID[id] else { continue }
+                        outcome = write(target, actualFrames: actualFrames, progress: &ownProgress,
+                                        timings: &ownTimings, settleStarts: &ownSettle,
+                                        checkpoint: interruption)
+                        if outcome != nil { break }
+                    }
+                    lock.lock()
+                    outcomes[index] = (outcome, ownProgress, ownTimings, ownSettle)
+                    lock.unlock()
                 }
-                lock.lock()
-                outcomes[index] = (outcome, ownProgress, ownTimings, ownSettle)
-                lock.unlock()
-            }
-            for index in groups.indices {
-                guard let outcome = outcomes[index] else { continue }
-                progress.merge(outcome.progress)
-                timings.steps += outcome.timings.steps
-                timings.stepFrames.merge(outcome.timings.stepFrames) { first, _ in first }
-                settleStarts.merge(outcome.settleStarts) { first, _ in first }
-            }
-            timings.write = io.now() - started
-            // the first refusal in target order, as the sequential loop gives
-            for target in targets {
-                guard let index = groups.firstIndex(where: { $0.contains(target.windowID) }),
-                      let result = outcomes[index]?.result else { continue }
-                return out(result)
-            }
-        } else {
-            for target in targets {
-                let result = write(target, actualFrames: actualFrames, progress: &progress,
-                                   timings: &timings, settleStarts: &settleStarts,
-                                   checkpoint: interruption)
+                for index in groups.indices {
+                    guard let outcome = outcomes[index] else { continue }
+                    progress.merge(outcome.progress)
+                    timings.steps += outcome.timings.steps
+                    timings.stepFrames.merge(outcome.timings.stepFrames) { first, _ in first }
+                    settleStarts.merge(outcome.settleStarts) { first, _ in first }
+                }
                 timings.write = io.now() - started
-                if let result { return out(result) }
+                // the first refusal in target order, as the sequential loop gives
+                for target in targets {
+                    guard let index = groups.firstIndex(where: { $0.contains(target.windowID) }),
+                          let result = outcomes[index]?.result else { continue }
+                    return result
+                }
+            } else {
+                for target in targets {
+                    let result = write(target, actualFrames: actualFrames, progress: &progress,
+                                       timings: &timings, settleStarts: &settleStarts,
+                                       checkpoint: interruption)
+                    timings.write = io.now() - started
+                    if let result { return result }
+                }
+            }
+            return nil
+        }()
+        if let early { return out(early) }
+        let writesEnded = io.now()
+        // a pass that verifies before the apps have drawn keeps the hold
+        // for the rest of their redraw time
+        defer {
+            if let hold, hold.active {
+                let left = ScreenUpdateFreeze.minimumRedraw - (io.now() - writesEnded)
+                if left > 0 { io.sleep(left) }
             }
         }
         timings.write = io.now() - started
@@ -487,6 +504,15 @@ struct FrameSizingAttempt {
                 settleStarts[target.windowID] = settleStart
                 stableAnchors[target.windowID] = nil
                 stableCounts[target.windowID] = 0
+            }
+            // the apps have redrawn once every window reads back stable
+            if let hold, hold.active {
+                let held = io.now() - writesEnded
+                if held >= ScreenUpdateFreeze.redrawAllowance
+                    || (held >= ScreenUpdateFreeze.minimumRedraw
+                        && targets.allSatisfy({ stableCounts[$0.windowID, default: 0] >= configuration.requiredStableSamples })) {
+                    hold.end()
+                }
             }
             awaitingSettle = false
             if targets.allSatisfy({ stableCounts[$0.windowID, default: 0] >= configuration.requiredStableSamples }) {
