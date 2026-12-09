@@ -225,8 +225,12 @@ struct FrameReadbackPoller {
                 baseConfiguration.positionSettleWindowIDs.contains($0)
                     && baseConfiguration.stagingOrigins[$0] != nil
             }.count
-        let configuration = Self.scaled(baseConfiguration, for: layouts.count,
+        var configuration = Self.scaled(baseConfiguration, for: layouts.count,
                                         positionFirst: positionFirst)
+        configuration.priorSizes = (originalFrames ?? [:]).mapValues(\.size)
+        configuration.knownFloors = Dictionary(uniqueKeysWithValues: layouts.compactMap { window, _ in
+            window.observedMinSize.map { (window.windowID, $0) }
+        })
         let unstarted = FrameSizingAttempt.Progress(phase: phase, generation: requestedGeneration,
                                                     targetIDs: ids)
         guard generation() == requestedGeneration else {

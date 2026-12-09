@@ -86,6 +86,14 @@ struct FrameSizingConfiguration {
     /// not a failed rollback — the overlap is reported on the result
     /// instead of rejecting it.
     var correspondenceOnly = false
+    /// Each window's size as captured just before this pass, when the
+    /// caller had a capture. A window that reads back stable at exactly this
+    /// size, at its target origin, ignored its size write, and gets that
+    /// write once more inside the pass (see `FrameSizingAttempt.perform`).
+    var priorSizes: [CGWindowID: CGSize] = [:]
+    /// Each window's recorded minimum. A window that stands at its floor
+    /// already reads back unchanged when sized below it: no rewrite.
+    var knownFloors: [CGWindowID: CGSize] = [:]
     /// The budget for a pass that moves a window onto a screen with a
     /// different backing scale factor. The app redraws everything at the
     /// new scale while our AX calls wait behind it. On the MacBook's 2x

@@ -340,6 +340,7 @@ struct FrameSizingAttempt {
 
         var stableAnchors: [CGWindowID: CGRect] = [:]
         var serverMisses: [CGWindowID: Int] = [:]
+        var rewritten = Set<CGWindowID>()
         for attemptIndex in 0..<sampleLimit {
             timings.samples = attemptIndex + 1
             for target in targets {
@@ -385,6 +386,39 @@ struct FrameSizingAttempt {
                     stableAnchors[target.windowID] = frame
                     stableCounts[target.windowID] = 1
                 }
+            }
+            // an ignored size write: the window stands stable at its target
+            // origin, at the size it had before the pass on every axis that
+            // missed. Preview does this to a size
+            // written just after its window leaves the park corner, and the
+            // same write a moment later lands. write it once more now, rather
+            // than reject the layout after the mismatch settle and retry the
+            // whole pass 250 ms on. its settle still runs from its first
+            // setter, so a real floor is judged no later than before
+            for target in targets
+            where !rewritten.contains(target.windowID)
+                && !progress.serverJudged.contains(target.windowID)
+                && stableCounts[target.windowID, default: 0] >= configuration.requiredStableSamples {
+                guard let frame = actualFrames[target.windowID], !matches(frame, target.frame),
+                      let prior = configuration.priorSizes[target.windowID],
+                      Self.ignoredSizeWrite(read: frame, target: target.frame, prior: prior,
+                                            floor: configuration.knownFloors[target.windowID],
+                                            tolerance: configuration.positionTolerance)
+                else { continue }
+                rewritten.insert(target.windowID)
+                hyprLog(.debug, .tiling, "frame rewrite: wid=\(target.windowID) "
+                        + "phase=\(phase.rawValue) read=\(traced(frame)) "
+                        + "target=\(traced(target.frame)) at=\(Self.ms(io.now() - started))")
+                let settleStart = settleStarts[target.windowID]
+                if let result = write(target, actualFrames: actualFrames, progress: &progress,
+                                      timings: &timings, settleStarts: &settleStarts,
+                                      checkpoint: interruption) {
+                    timings.read = io.now() - readStarted
+                    return out(result)
+                }
+                settleStarts[target.windowID] = settleStart
+                stableAnchors[target.windowID] = nil
+                stableCounts[target.windowID] = 0
             }
             awaitingSettle = false
             if targets.allSatisfy({ stableCounts[$0.windowID, default: 0] >= configuration.requiredStableSamples }) {
@@ -716,6 +750,25 @@ struct FrameSizingAttempt {
     }
 
     /// How long a window stable off its target waits before it is judged.
+    /// Whether a readback shows a size write the app ignored: the window
+    /// stands at its target origin, and every axis off its target kept the
+    /// size it had before the pass. A floor reads back at the floor, which
+    /// is not where the window stood unless it already stood at its floor,
+    /// and a target under a known `floor` is never one. Pure, for tests.
+    static func ignoredSizeWrite(read: CGRect, target: CGRect, prior: CGSize,
+                                 floor: CGSize? = nil, tolerance: CGFloat) -> Bool {
+        guard abs(read.minX - target.minX) <= tolerance,
+              abs(read.minY - target.minY) <= tolerance else { return false }
+        let widthOff = abs(read.width - target.width) > tolerance
+        let heightOff = abs(read.height - target.height) > tolerance
+        guard widthOff || heightOff else { return false }
+        // a target under a known floor is a refusal, not an ignored write
+        if let floor, (widthOff && target.width < floor.width - tolerance)
+            || (heightOff && target.height < floor.height - tolerance) { return false }
+        return (!widthOff || abs(read.width - prior.width) <= tolerance)
+            && (!heightOff || abs(read.height - prior.height) <= tolerance)
+    }
+
     private func mismatchSettle(for windowID: CGWindowID, _ progress: Progress) -> TimeInterval {
         progress.serverJudged.contains(windowID)
             ? max(configuration.serverMismatchSettle, configuration.minimumMismatchSettle)
