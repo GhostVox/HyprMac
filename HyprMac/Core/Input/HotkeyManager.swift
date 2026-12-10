@@ -33,7 +33,7 @@ import Carbon
 class HotkeyManager {
     fileprivate var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
-    private var tapThread: Thread?
+    private var tapThreadExited: DispatchSemaphore?
     private var tapRunLoop: CFRunLoop?
     private var healthCheckTimer: Timer?
     #if DEBUG
@@ -54,8 +54,10 @@ class HotkeyManager {
 
     // physical presses that never became Hypr. guarded by stateLock
     private var missWatch = HyprMissWatch()
-    // last key or modifier event the tap saw, for the miss line
+    // Event timestamps use uptime and are guarded by stateLock.
     private var lastKeyEventAt: TimeInterval?
+    private var lastTapChordKeyDownAt: TimeInterval?
+    private var lastPhysicalEventAt: TimeInterval?
     private let scheduleMissCheck: (TimeInterval, @escaping () -> Void) -> Void
 
     init(physicalKeys: PhysicalCapsLockReading = PhysicalKeyMonitor(),
@@ -72,6 +74,12 @@ class HotkeyManager {
         self.scheduleMissCheck = scheduleMissCheck
         physicalKeys.onRelease = { [weak self] in self?.physicalCapsLockReleased() }
         physicalKeys.onPress = { [weak self] in self?.physicalCapsLockPressed() }
+        physicalKeys.onKeyDown = { [weak self] in
+            guard let self else { return }
+            self.stateLock.lock()
+            self.lastPhysicalEventAt = self.now()
+            self.stateLock.unlock()
+        }
     }
 
     /// Main thread: a physical Caps Lock press reached no `hypr ↓` (see
@@ -246,6 +254,7 @@ class HotkeyManager {
         // a release ignored before the stop would leave Hypr held with no
         // physical up left to end it
         stateLock.lock()
+        lastPhysicalEventAt = nil
         if ignoredHyprRelease {
             ignoredHyprRelease = false
             setHyprKeyDown(false)
@@ -284,6 +293,7 @@ class HotkeyManager {
 
         stateLock.lock()
         eventTap = tap
+        lastTapChordKeyDownAt = now()
         stateLock.unlock()
         let source = CFMachPortCreateRunLoopSource(nil, tap, 0)
         runLoopSource = source
@@ -292,7 +302,9 @@ class HotkeyManager {
         // keystroke delivery. published before start() returns so stop()
         // always has a run loop to tear down.
         let ready = DispatchSemaphore(value: 0)
+        let exited = DispatchSemaphore(value: 0)
         let thread = Thread { [weak self] in
+            defer { exited.signal() }
             self?.tapRunLoop = CFRunLoopGetCurrent()
             CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
             CGEvent.tapEnable(tap: tap, enable: true)
@@ -301,7 +313,7 @@ class HotkeyManager {
         }
         thread.name = "HyprMac.EventTap"
         thread.qualityOfService = .userInteractive
-        tapThread = thread
+        tapThreadExited = exited
         thread.start()
         ready.wait()
 
@@ -333,8 +345,12 @@ class HotkeyManager {
             debugPressObserver = nil
         }
         #endif
+        stateLock.lock()
+        let tap = eventTap
+        eventTap = nil
+        stateLock.unlock()
         physicalKeys.stop()
-        if let tap = eventTap {
+        if let tap {
             CGEvent.tapEnable(tap: tap, enable: false)
         }
         if let rl = tapRunLoop {
@@ -343,14 +359,19 @@ class HotkeyManager {
             }
             CFRunLoopStop(rl)
         }
+        // Drain the old callback before publishing a replacement tap.
+        tapThreadExited?.wait()
+        if let tap { CFMachPortInvalidate(tap) }
         runLoopSource = nil
         tapRunLoop = nil
-        tapThread = nil
+        tapThreadExited = nil
         stateLock.lock()
-        eventTap = nil
-        hyprKeyDown = false
+        setHyprKeyDown(false)
         ignoredHyprRelease = false
         pressedModifierKeyCodes.removeAll()
+        lastKeyEventAt = nil
+        lastTapChordKeyDownAt = nil
+        lastPhysicalEventAt = nil
         stateLock.unlock()
     }
 
@@ -362,21 +383,56 @@ class HotkeyManager {
         return eventTap
     }
 
-    /// Catch a silently dead tap. The callback re-enables on
-    /// `tapDisabledByTimeout`, but a tap can also stop delivering with
-    /// no disable event at all (re-sign race after rebuild, TCC flap) —
-    /// a non-nil tap is not a healthy tap. Cheap: one flag read per tick,
-    /// plus a keyboard access check while Caps Lock is the Hypr key, so
-    /// revoked access stops the physical monitor and a later grant starts it.
+    static func shouldRecreateTap(
+        tapEnabled: Bool,
+        lastTapEventAt: TimeInterval?,
+        lastPhysicalEventAt: TimeInterval?,
+        now: TimeInterval
+    ) -> Bool {
+        guard tapEnabled, let lastTapEventAt, let lastPhysicalEventAt else { return false }
+        let physicalAge = now - lastPhysicalEventAt
+        // Give the session tap time to receive a key the HID reader just saw.
+        return (HyprMissWatch.grace...5.0).contains(physicalAge)
+            && lastPhysicalEventAt - lastTapEventAt >= 1.5
+    }
+
+    private func recreateTap() {
+        stop()
+        resetTrackingAfterTapInterruption()
+        start()
+        // TCC may still be settling. Keep retrying at the health-check cadence.
+        if eventTap == nil { startTapHealthCheck() }
+    }
+
+    /// Recover an enabled tap that stopped delivering chord keys after a
+    /// re-sign or TCC change, as well as a tap that macOS explicitly disabled.
     private func startTapHealthCheck() {
         healthCheckTimer?.invalidate()
         let timer = Timer(timeInterval: 5.0, repeats: true) { [weak self] _ in
-            guard let self, let tap = self.eventTap else { return }
+            guard let self else { return }
+            guard let tap = self.eventTap else {
+                self.start()
+                return
+            }
             self.refreshPhysicalKeyMonitor()
-            if !CGEvent.tapIsEnabled(tap: tap) {
+            let enabled = CGEvent.tapIsEnabled(tap: tap)
+            if !enabled {
                 hyprLog(.notice, .hotkey, "health check found event tap disabled — re-enabling")
                 CGEvent.tapEnable(tap: tap, enable: true)
                 self.resetTrackingAfterTapInterruption()
+                return
+            }
+            self.stateLock.lock()
+            let degraded = Self.shouldRecreateTap(
+                tapEnabled: enabled,
+                lastTapEventAt: self.lastTapChordKeyDownAt,
+                lastPhysicalEventAt: self.lastPhysicalEventAt,
+                now: self.now()
+            )
+            self.stateLock.unlock()
+            if degraded, !IsSecureEventInputEnabled() {
+                hyprLog(.notice, .hotkey, "event tap silently degraded (physical input seen, tap idle) — recreating")
+                self.recreateTap()
             }
         }
         timer.tolerance = 1.0
@@ -522,6 +578,10 @@ class HotkeyManager {
         defer { stateLock.unlock() }
         let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
         lastKeyEventAt = now()
+        // F18 and flagsChanged can still arrive when chord keyDowns are lost.
+        if type == .keyDown, keyCode != hyprKey.keyCode {
+            lastTapChordKeyDownAt = lastKeyEventAt
+        }
         trackModifierState(type, event, keyCode)
 
         // track the configured physical key as our logical Hypr modifier

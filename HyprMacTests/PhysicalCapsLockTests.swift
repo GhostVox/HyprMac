@@ -67,6 +67,7 @@ private final class FakePhysicalCapsLock: PhysicalCapsLockReading {
     var isCapsLockDown = false
     var onRelease: (() -> Void)?
     var onPress: (() -> Void)?
+    var onKeyDown: (() -> Void)?
     var startResult = kIOReturnSuccess
     var startCount = 0
     var stopCount = 0
@@ -99,6 +100,40 @@ private final class FakePhysicalCapsLock: PhysicalCapsLockReading {
     func release() {
         isCapsLockDown = false
         onRelease?()
+    }
+}
+
+final class HotkeyManagerTapHealthTests: XCTestCase {
+    func testIdleDoesNotRecreateTap() {
+        XCTAssertFalse(HotkeyManager.shouldRecreateTap(
+            tapEnabled: true, lastTapEventAt: 80, lastPhysicalEventAt: 85, now: 100))
+    }
+
+    func testRecentPhysicalInputAndStaleTapRecreatesTap() {
+        XCTAssertTrue(HotkeyManager.shouldRecreateTap(
+            tapEnabled: true, lastTapEventAt: 96, lastPhysicalEventAt: 99, now: 100))
+    }
+
+    func testCloselySpacedEventsDoNotRecreateTap() {
+        XCTAssertFalse(HotkeyManager.shouldRecreateTap(
+            tapEnabled: true, lastTapEventAt: 98.9, lastPhysicalEventAt: 99, now: 100))
+    }
+
+    func testDisabledTapUsesReenablePath() {
+        XCTAssertFalse(HotkeyManager.shouldRecreateTap(
+            tapEnabled: false, lastTapEventAt: 96, lastPhysicalEventAt: 99, now: 100))
+    }
+
+    func testMissingTimestampsDoNotRecreateTap() {
+        XCTAssertFalse(HotkeyManager.shouldRecreateTap(
+            tapEnabled: true, lastTapEventAt: nil, lastPhysicalEventAt: 99, now: 100))
+        XCTAssertFalse(HotkeyManager.shouldRecreateTap(
+            tapEnabled: true, lastTapEventAt: 96, lastPhysicalEventAt: nil, now: 100))
+    }
+
+    func testPhysicalEventStillInFlightDoesNotRecreateTap() {
+        XCTAssertFalse(HotkeyManager.shouldRecreateTap(
+            tapEnabled: true, lastTapEventAt: 96, lastPhysicalEventAt: 99.99, now: 100))
     }
 }
 

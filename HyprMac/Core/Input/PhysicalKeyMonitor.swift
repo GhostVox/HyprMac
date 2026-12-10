@@ -48,6 +48,8 @@ protocol PhysicalCapsLockReading: AnyObject {
     var onRelease: (() -> Void)? { get set }
     /// Fires on every Caps Lock down, for the missed-press check.
     var onPress: (() -> Void)? { get set }
+    /// Fires on ordinary key downs, for the event tap health check.
+    var onKeyDown: (() -> Void)? { get set }
     @discardableResult func start(on runLoop: CFRunLoop) -> IOReturn
     func stop()
     func reset()
@@ -78,6 +80,7 @@ final class PhysicalKeyMonitor: PhysicalCapsLockReading {
     /// Fires on the scheduled run loop.
     var onRelease: (() -> Void)?
     var onPress: (() -> Void)?
+    var onKeyDown: (() -> Void)?
 
     var isActive: Bool {
         lock.lock()
@@ -91,9 +94,8 @@ final class PhysicalKeyMonitor: PhysicalCapsLockReading {
         return hold.isHeld
     }
 
-    /// Opens every keyboard without seizing it, matched to Caps Lock only,
-    /// so no other key reaches us. Returns the open result; anything but
-    /// success leaves the monitor off and the caller on the old behavior.
+    /// Opens every keyboard without seizing it. Caps Lock drives held state
+    /// and ordinary key presses provide evidence of keyboard activity.
     @discardableResult
     func start(on runLoop: CFRunLoop) -> IOReturn {
         // IOKit calls stay outside the lock: open and close can call back
@@ -108,7 +110,6 @@ final class PhysicalKeyMonitor: PhysicalCapsLockReading {
         IOHIDManagerSetDeviceMatching(mgr, devices as CFDictionary)
         let values: [String: Any] = [
             kIOHIDElementUsagePageKey: kHIDPage_KeyboardOrKeypad,
-            kIOHIDElementUsageKey: Self.capsLockUsage,
         ]
         IOHIDManagerSetInputValueMatching(mgr, values as CFDictionary)
 
@@ -155,8 +156,19 @@ final class PhysicalKeyMonitor: PhysicalCapsLockReading {
 
     fileprivate func handle(value: IOHIDValue) {
         let element = IOHIDValueGetElement(value)
-        guard IOHIDElementGetUsagePage(element) == UInt32(kHIDPage_KeyboardOrKeypad),
-              IOHIDElementGetUsage(element) == Self.capsLockUsage else { return }
+        guard IOHIDElementGetUsagePage(element) == UInt32(kHIDPage_KeyboardOrKeypad) else { return }
+        let usage = IOHIDElementGetUsage(element)
+        if usage != Self.capsLockUsage {
+            // Use keys that normally produce a keyDown at the session tap.
+            // Function-row media keys, remapped Caps Lock and modifiers
+            // can take a different path through the event system.
+            let ordinaryKey = (UInt32(kHIDUsage_KeyboardA)...UInt32(kHIDUsage_KeyboardSlash)).contains(usage)
+                || (UInt32(kHIDUsage_KeyboardRightArrow)...UInt32(kHIDUsage_KeyboardUpArrow)).contains(usage)
+            if ordinaryKey, IOHIDValueGetIntegerValue(value) != 0, isActive {
+                onKeyDown?()
+            }
+            return
+        }
         let device = UInt(bitPattern: Unmanaged.passUnretained(IOHIDElementGetDevice(element)).toOpaque())
         let isDown = IOHIDValueGetIntegerValue(value) != 0
 
