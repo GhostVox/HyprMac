@@ -55,6 +55,24 @@ final class PopUpAdmissionTests: XCTestCase {
         XCTAssertEqual(classify(subrole: "AXStandardWindow", modal: true, cg: cg(8)), .popUp)
     }
 
+    func testOnlyATitlelessNonModalSystemDialogAtNormalLevelIsIgnored() {
+        let normal = Int(CGWindowLevelForKey(.normalWindow))
+        let floating = Int(CGWindowLevelForKey(.floatingWindow))
+        let cases: [(subrole: String, modal: Bool, layer: Int, title: String?, ignored: Bool)] = [
+            ("AXSystemDialog", false, normal, nil, true),
+            ("AXSystemDialog", false, normal, "", true),
+            ("AXSystemDialog", false, normal, "Save As", false),
+            ("AXSystemDialog", true, normal, nil, false),
+            ("AXSystemDialog", false, floating, nil, false),
+            ("AXDialog", false, normal, nil, false),
+        ]
+        for input in cases {
+            XCTAssertEqual(Filter.ignoresAsTitlelessPopover(subrole: input.subrole, isModal: input.modal,
+                                                           layer: input.layer, title: input.title),
+                           input.ignored, "\(input)")
+        }
+    }
+
     func testAboutThisMacIsAPopUp() {
         // a UI element app's fixed-size standard window never tiles
         XCTAssertEqual(classify(subrole: "AXStandardWindow", regular: false, cg: cg(0, width: 280, height: 527)),

@@ -35,6 +35,8 @@ import ApplicationServices
 ///   panel layer (a modal dialog while its app is active) only for a
 ///   regular app. Notification banners, Spotlight, launchers and capture
 ///   overlays sit higher and stay out.
+/// - a titleless non-modal system dialog on the normal layer: an app's
+///   transient dropdown/popover (`ignoresAsTitlelessPopover`).
 ///
 /// Sheets (role `AXSheet`), menus, popovers, tooltips and anything else
 /// that is not role `AXWindow` stay out.
@@ -135,6 +137,18 @@ enum WindowAdmissionFilter {
 
     static func isQuickLookSubrole(_ subrole: String?) -> Bool {
         subrole == quickLookSubrole
+    }
+
+    /// An app's transient dropdown/popover reports a non-modal `AXSystemDialog`
+    /// on the normal layer with no title; a real dialog worth floating carries
+    /// one. Ignoring these leaves the owning app's popover untouched so it does
+    /// not lose focus and close.
+    static func ignoresAsTitlelessPopover(subrole: String?, isModal: Bool, layer: Int,
+                                         title: String?) -> Bool {
+        subrole == "AXSystemDialog"
+            && !isModal
+            && layer == Int(CGWindowLevelForKey(.normalWindow))
+            && (title?.isEmpty ?? true)
     }
 
     /// Decide one AX window.

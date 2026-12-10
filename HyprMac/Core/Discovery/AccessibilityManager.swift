@@ -602,8 +602,8 @@ class AccessibilityManager {
             // they are, and the role read errors among them
             var unansweredElements = 0
             var unansweredErrors: [Int32] = []
-            // why each standard window that stays out of the snapshot does,
-            // keyed so a window logs once while the reason lasts
+            // window diagnostics, keyed so each line logs once while its
+            // condition lasts
             var lines: [String: String] = [:]
             func noteUnbound(_ reason: String, id: CGWindowID?, frame: CGRect?, detail: String = "") {
                 let key = "unbound:\(reason):\(id.map { "\($0)" } ?? Self.text(frame))"
@@ -683,7 +683,20 @@ class AccessibilityManager {
                                          frame: { frame }, cg: ownCG)
                     quickLookEntries.append((element: axWin, windowID: id, frame: frame))
                 case .popUp:
-                    guard let id = popUpID, let cg = popUpCG, let frame = axFrame(for: axWin) else {
+                    guard let id = popUpID, let cg = popUpCG else { continue }
+                    let popUpTitle = stringAttribute(axWin, kAXTitleAttribute)
+                    let ignored = WindowAdmissionFilter.ignoresAsTitlelessPopover(
+                        subrole: subrole, isModal: isModal, layer: cg.layer, title: popUpTitle)
+                    let titleCheck = "pop-up title check: wid=\(id) subrole=\(subrole ?? "nil") modal=\(isModal)"
+                        + " layer=\(cg.layer) title='\(popUpTitle ?? "nil")' -> \(ignored ? "ignored" : "admitted")"
+                    lines[titleCheck] = titleCheck
+                    if ignored {
+                        filtered.insert(id)
+                        // Keep the id out of standard-window matching too.
+                        usedIDs.insert(id)
+                        continue
+                    }
+                    guard let frame = axFrame(for: axWin) else {
                         frameDropCount += 1
                         continue
                     }
